@@ -1,8 +1,10 @@
 import type { FastifyInstance } from 'fastify';
-import type { Auth } from '../auth.js';
+import type { AppServices } from '../app.js';
 import { HttpError, toWebHeaders } from '../http.js';
-import type { PrismaClient } from '@tradejournal/db';
 import { accountRoutes } from './accounts.js';
+import { connectionRoutes } from './connections.js';
+import { executionRoutes } from './executions.js';
+import { importRoutes } from './imports.js';
 import { meRoutes } from './me.js';
 import { tradeRoutes } from './trades.js';
 
@@ -15,11 +17,7 @@ declare module 'fastify' {
 
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
-export interface ProtectedDeps {
-  auth: Auth;
-  prisma: PrismaClient;
-  trustedOrigins: string[];
-}
+export type ProtectedDeps = AppServices;
 
 /**
  * Every route registered here requires a valid session and receives
@@ -42,4 +40,11 @@ export async function protectedRoutes(app: FastifyInstance, deps: ProtectedDeps)
   await app.register(meRoutes, { prisma: deps.prisma });
   await app.register(accountRoutes, { prisma: deps.prisma });
   await app.register(tradeRoutes, { prisma: deps.prisma });
+  await app.register(executionRoutes, { prisma: deps.prisma });
+  await app.register(importRoutes, {
+    prisma: deps.prisma,
+    queue: deps.queue,
+    maxBytes: deps.maxImportBytes,
+  });
+  await app.register(connectionRoutes, deps);
 }

@@ -7,6 +7,7 @@ export type NavIcon =
   | 'dashboard'
   | 'journal'
   | 'trades'
+  | 'import'
   | 'notebook'
   | 'reports'
   | 'strategies'
@@ -59,6 +60,14 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: 'trades',
         phase: 5,
         description: 'Every trade, filterable, taggable and exportable.',
+      },
+      {
+        slug: 'import',
+        label: 'Import',
+        icon: 'import',
+        phase: 3,
+        description: 'Upload broker files, add trades by hand and manage executions.',
+        dedicatedRoute: true,
       },
       {
         slug: 'notebook',

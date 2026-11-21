@@ -1,0 +1,61 @@
+{
+  "importer": "tradovate",
+  "rowCount": 5,
+  "skipped": 0,
+  "executions": [
+    {
+      "externalId": "tradovate:id:9001",
+      "symbol": "NQZ6",
+      "side": "BUY",
+      "quantity": "1",
+      "price": "21245.25",
+      "fees": "1.29",
+      "executedAt": "2026-11-20T14:31:02.000Z",
+      "assetClass": "FUTURE",
+      "multiplier": "20",
+      "legGroup": null
+    },
+    {
+      "externalId": "tradovate:id:9002",
+      "symbol": "NQZ6",
+      "side": "SELL",
+      "quantity": "1",
+      "price": "21231.00",
+      "fees": "1.29",
+      "executedAt": "2026-11-20T14:47:55.000Z",
+      "assetClass": "FUTURE",
+      "multiplier": "20",
+      "legGroup": null
+    },
+    {
+      "externalId": "tradovate:id:9003",
+      "symbol": "CLF7",
+      "side": "SELL",
+      "quantity": "2",
+      "price": "68.42",
+      "fees": "2.58",
+      "executedAt": "2026-11-20T15:05:10.000Z",
+      "assetClass": "FUTURE",
+      "multiplier": "1000",
+      "legGroup": null
+    },
+    {
+      "externalId": "tradovate:id:9004",
+      "symbol": "CLF7",
+      "side": "BUY",
+      "quantity": "2",
+      "price": "68.11",
+      "fees": "2.58",
+      "executedAt": "2026-11-20T15:40:00.000Z",
+      "assetClass": "FUTURE",
+      "multiplier": "1000",
+      "legGroup": null
+    }
+  ],
+  "errors": [
+    {
+      "line": 6,
+      "message": "invalid date \"13/20/2026\""
+    }
+  ]
+}

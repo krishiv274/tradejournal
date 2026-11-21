@@ -112,3 +112,42 @@ describe('signUpInputSchema', () => {
     ).toBe(false);
   });
 });
+
+describe('import schemas', () => {
+  it('a partial execution edit does not re-apply defaults', async () => {
+    const { executionUpdateSchema, executionInputSchema } = await import('./imports.js');
+    expect(executionUpdateSchema.parse({ price: '430' })).toEqual({ price: '430' });
+    expect(
+      executionInputSchema.parse({
+        symbol: 'msft',
+        side: 'BUY',
+        quantity: '1',
+        price: '1',
+        executedAt: '2026-11-20T10:00:00Z',
+      }),
+    ).toMatchObject({ symbol: 'MSFT', fees: '0', multiplier: '1', assetClass: 'EQUITY' });
+  });
+
+  it('rejects zero quantities, negative prices and an exit without its time', async () => {
+    const { executionInputSchema, manualTradeSchema } = await import('./imports.js');
+    const base = {
+      symbol: 'X',
+      side: 'BUY',
+      quantity: '1',
+      price: '1',
+      executedAt: '2026-11-20T10:00:00Z',
+    };
+    expect(executionInputSchema.safeParse({ ...base, quantity: '0' }).success).toBe(false);
+    expect(executionInputSchema.safeParse({ ...base, price: '-1' }).success).toBe(false);
+    expect(
+      manualTradeSchema.safeParse({
+        symbol: 'X',
+        side: 'LONG',
+        quantity: '1',
+        entryPrice: '1',
+        entryAt: '2026-11-20T10:00:00Z',
+        exitPrice: '2',
+      }).success,
+    ).toBe(false);
+  });
+});

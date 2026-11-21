@@ -29,6 +29,19 @@ Google buttons appear once a provider's client id and secret are set; the callba
 `<APP_URL>/api/auth/callback/<provider>`. Production requires `BETTER_AUTH_SECRET` (32+ chars). Without Docker running the app still starts, and `/health` reports
 `degraded`.
 
+## Importing trades
+
+Open **Import** in the sidebar and drop a broker export (CSV or XLSX). Zerodha, Upstox, Angel One,
+Dhan, MetaTrader 4/5, NinjaTrader, Tradovate, IBKR (Flex) and thinkorswim are recognised from
+their columns; anything else goes through **Generic CSV** column mapping. Re-importing a file
+never duplicates fills, bad rows are listed with their line numbers, and any import can be
+undone. Sample files: `packages/core/src/import/__fixtures__/`.
+
+Broker API sync (Zerodha Kite Connect, Upstox) needs developer-app credentials in `.env`
+(`ZERODHA_API_KEY` …) and the redirect URL `<APP_URL>/api/connections/callback/<broker>`
+registered with the broker; then use **Connect** on an INR account in Settings → Accounts.
+Scheduled sync runs every 15 minutes when Redis is available.
+
 ## Quality checks
 
 ```bash

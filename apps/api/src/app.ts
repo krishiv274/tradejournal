@@ -5,6 +5,9 @@ import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastif
 import type { Auth } from './auth.js';
 import { reportError, type ErrorReporter } from './errors.js';
 import { HttpError } from './http.js';
+import type { BrokerConnector } from './connectors/index.js';
+import type { SecretBox } from './crypto.js';
+import type { JobHandler, JobQueue } from './jobs.js';
 import { authRoutes } from './routes/auth.js';
 import { protectedRoutes } from './routes/protected.js';
 
@@ -29,6 +32,15 @@ export interface AppServices {
   appUrl: string;
   trustedOrigins: string[];
   oauthProviders: string[];
+  /** Encrypts broker tokens at rest. */
+  box: SecretBox;
+  connectors: Map<string, BrokerConnector>;
+  /** HMAC key for OAuth state. */
+  stateSecret: string;
+  maxImportBytes: number;
+  /** Background jobs (inline or BullMQ); replaceable before buildApp. */
+  queue: JobQueue;
+  jobHandler: JobHandler;
 }
 
 async function runProbe(probe: HealthProbe, timeoutMs: number): Promise<'up' | 'down'> {
@@ -84,9 +96,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   });
 
   if (deps.services) {
-    const { auth, prisma, appUrl, trustedOrigins, oauthProviders } = deps.services;
+    const { auth, appUrl, oauthProviders } = deps.services;
     await app.register(authRoutes, { auth, appUrl, oauthProviders });
-    await app.register(protectedRoutes, { auth, prisma, trustedOrigins });
+    await app.register(protectedRoutes, deps.services);
   }
 
   return app;

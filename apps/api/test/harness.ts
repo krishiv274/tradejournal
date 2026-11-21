@@ -17,7 +17,17 @@ export interface Harness {
   close(): Promise<void>;
 }
 
-export async function createHarness(): Promise<Harness> {
+/** Stand-in for a broker API: requests are answered by the test. */
+export type FakeFetch = (url: string, init?: RequestInit) => Promise<Response>;
+
+export function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+}
+
+export async function createHarness(opts: { fetch?: FakeFetch } = {}): Promise<Harness> {
   const prisma = createPrismaClient(TEST_DATABASE_URL);
   const mailer = createMemoryMailer();
   const env = parseApiEnv({
@@ -26,12 +36,20 @@ export async function createHarness(): Promise<Harness> {
     APP_URL,
     GITHUB_CLIENT_ID: 'test-github-id',
     GITHUB_CLIENT_SECRET: 'test-github-secret',
+    ZERODHA_API_KEY: 'kite-test-key',
+    ZERODHA_API_SECRET: 'kite-test-secret',
+    IMPORT_MAX_BYTES: '200000',
   });
   const app = await buildApp({
     version: 'test',
     corsOrigin: env.CORS_ORIGIN,
     probes: { database: async () => true, redis: async () => true },
-    services: createServices(env, { prisma, mailer }),
+    // Jobs run inline, so each request returns after its job finished.
+    services: createServices(env, {
+      prisma,
+      mailer,
+      fetch: opts.fetch ?? (() => Promise.reject(new Error('no network in tests'))),
+    }),
   });
   return {
     app,
@@ -72,6 +90,41 @@ export async function signUp(app: FastifyInstance, label = 'user'): Promise<Test
   if (res.statusCode !== 200) throw new Error(`sign-up failed: ${res.statusCode} ${res.body}`);
   const body = res.json<{ user: { id: string } }>();
   return { id: body.user.id, email, cookie: cookieFrom(res) };
+}
+
+/** Multipart upload as `user`: one file plus text fields, from the trusted origin. */
+export function upload(
+  app: FastifyInstance,
+  user: TestUser,
+  url: string,
+  file: { name: string; content: Buffer | string },
+  fields: Record<string, string>,
+) {
+  const boundary = `----tjtest${randomUUID().replace(/-/g, '')}`;
+  const crlf = '\r\n';
+  const parts: Buffer[] = Object.entries(fields).map(([name, value]) =>
+    Buffer.from(
+      `--${boundary}${crlf}Content-Disposition: form-data; name="${name}"${crlf}${crlf}${value}${crlf}`,
+    ),
+  );
+  parts.push(
+    Buffer.from(
+      `--${boundary}${crlf}Content-Disposition: form-data; name="file"; filename="${file.name}"${crlf}` +
+        `Content-Type: application/octet-stream${crlf}${crlf}`,
+    ),
+    Buffer.isBuffer(file.content) ? file.content : Buffer.from(file.content),
+    Buffer.from(`${crlf}--${boundary}--${crlf}`),
+  );
+  return app.inject({
+    method: 'POST',
+    url,
+    headers: {
+      cookie: user.cookie,
+      origin: APP_URL,
+      'content-type': `multipart/form-data; boundary=${boundary}`,
+    },
+    payload: Buffer.concat(parts),
+  });
 }
 
 /** Authenticated JSON request as `user`, sent from the trusted app origin. */

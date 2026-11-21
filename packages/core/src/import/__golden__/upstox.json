@@ -1,0 +1,61 @@
+{
+  "importer": "upstox",
+  "rowCount": 5,
+  "skipped": 0,
+  "executions": [
+    {
+      "externalId": "upstox:id:2611200001",
+      "symbol": "HDFCBANK",
+      "side": "BUY",
+      "quantity": "30",
+      "price": "1651.00",
+      "fees": "20.82",
+      "executedAt": "2026-11-20T04:01:05.000Z",
+      "assetClass": "EQUITY",
+      "multiplier": "1",
+      "legGroup": null
+    },
+    {
+      "externalId": "upstox:id:2611200002",
+      "symbol": "HDFCBANK",
+      "side": "SELL",
+      "quantity": "30",
+      "price": "1660.00",
+      "fees": "31.88",
+      "executedAt": "2026-11-20T05:32:47.000Z",
+      "assetClass": "EQUITY",
+      "multiplier": "1",
+      "legGroup": null
+    },
+    {
+      "externalId": "upstox:id:2611210001",
+      "symbol": "BANKNIFTY26NOVFUT",
+      "side": "SELL",
+      "quantity": "30",
+      "price": "52010.00",
+      "fees": "369.35",
+      "executedAt": "2026-11-21T04:45:00.000Z",
+      "assetClass": "FUTURE",
+      "multiplier": "1",
+      "legGroup": null
+    },
+    {
+      "externalId": "upstox:id:2611210002",
+      "symbol": "BANKNIFTY26NOVFUT",
+      "side": "BUY",
+      "quantity": "30",
+      "price": "51890.50",
+      "fees": "88.35",
+      "executedAt": "2026-11-21T05:18:12.000Z",
+      "assetClass": "FUTURE",
+      "multiplier": "1",
+      "legGroup": null
+    }
+  ],
+  "errors": [
+    {
+      "line": 6,
+      "message": "invalid date \"31-11-2026\""
+    }
+  ]
+}

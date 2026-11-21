@@ -1,0 +1,85 @@
+{
+  "importer": "ninjatrader",
+  "rowCount": 7,
+  "skipped": 0,
+  "executions": [
+    {
+      "externalId": "ninjatrader:id:a1b2c3d4e5",
+      "symbol": "ES 12-26",
+      "side": "BUY",
+      "quantity": "2",
+      "price": "6012.25",
+      "fees": "4.08",
+      "executedAt": "2026-11-20T14:31:05.000Z",
+      "assetClass": "FUTURE",
+      "multiplier": "50",
+      "legGroup": null
+    },
+    {
+      "externalId": "ninjatrader:id:a1b2c3d4e6",
+      "symbol": "ES 12-26",
+      "side": "SELL",
+      "quantity": "1",
+      "price": "6015.50",
+      "fees": "2.04",
+      "executedAt": "2026-11-20T14:45:12.000Z",
+      "assetClass": "FUTURE",
+      "multiplier": "50",
+      "legGroup": null
+    },
+    {
+      "externalId": "ninjatrader:id:a1b2c3d4e7",
+      "symbol": "ES 12-26",
+      "side": "SELL",
+      "quantity": "3",
+      "price": "6009.00",
+      "fees": "6.12",
+      "executedAt": "2026-11-20T15:02:40.000Z",
+      "assetClass": "FUTURE",
+      "multiplier": "50",
+      "legGroup": null
+    },
+    {
+      "externalId": "ninjatrader:id:a1b2c3d4e8",
+      "symbol": "ES 12-26",
+      "side": "BUY",
+      "quantity": "2",
+      "price": "6004.75",
+      "fees": "4.08",
+      "executedAt": "2026-11-20T15:20:00.000Z",
+      "assetClass": "FUTURE",
+      "multiplier": "50",
+      "legGroup": null
+    },
+    {
+      "externalId": "ninjatrader:id:a1b2c3d4e9",
+      "symbol": "MNQ 12-26",
+      "side": "BUY",
+      "quantity": "1",
+      "price": "21250.50",
+      "fees": "0.62",
+      "executedAt": "2026-11-20T18:15:00.000Z",
+      "assetClass": "FUTURE",
+      "multiplier": "2",
+      "legGroup": null
+    },
+    {
+      "externalId": "ninjatrader:id:a1b2c3d4f0",
+      "symbol": "MNQ 12-26",
+      "side": "SELL",
+      "quantity": "1",
+      "price": "21262.00",
+      "fees": "0.62",
+      "executedAt": "2026-11-20T18:22:33.000Z",
+      "assetClass": "FUTURE",
+      "multiplier": "2",
+      "legGroup": null
+    }
+  ],
+  "errors": [
+    {
+      "line": 8,
+      "message": "unknown contract \"ZZ 12-26\": set its point value in import options"
+    }
+  ]
+}

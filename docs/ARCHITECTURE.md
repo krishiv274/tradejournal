@@ -65,6 +65,20 @@ with `services/trade-builder.ts` (`rebuildAccountTrades`): executions → trades
 updating trades in place by first execution so annotations survive (ADR-018). Every formula is
 in `docs/METRICS.md`, and a test checks each citation there against a real test.
 
+## Import & sync (Phase 3)
+
+```
+file ─▶ POST /api/imports/preview (dry run) ─▶ POST /api/imports ─▶ ImportJob + queue
+                                                                    │
+  worker: readUpload (CSV/XLSX → rows) ─▶ core importSheet (detect/map, row errors)
+        ─▶ createMany skipDuplicates (accountId, externalId) ─▶ rebuildAccountTrades
+broker API ─▶ connector.fetchFills ─▶ same insert path (source SYNC, job sync:<broker>)
+```
+
+Importers are pure core code (ADR-022). Jobs run on BullMQ in-process with a scheduled
+`sync-all`, or inline without Redis (ADR-021). Connector tokens are AES-GCM sealed (ADR-023).
+Manual entry and execution edits write executions and rebuild the account.
+
 ## API
 
 - `buildApp(deps)` takes its probes, logger and error reporter as dependencies, so tests use
@@ -74,6 +88,9 @@ in `docs/METRICS.md`, and a test checks each citation there against a real test.
   (Sentry-ready seam).
 - `/api/me` (GET, PATCH settings) · `/api/accounts` CRUD + `/archive`, `/unarchive` ·
   `/api/trades/summary` (per-currency net P&L, archive-aware) · `POST /api/accounts/:id/rebuild`.
+- `/api/imports` (+ `/preview`, `/importers`, `/:id`, undo via DELETE) · `/api/accounts/:id/executions`,
+  `/api/executions/:id`, `/api/accounts/:id/trades/manual` · `/api/brokers`,
+  `/api/accounts/:id/connections`, `/api/connections/:id` (+ `/sync`), OAuth callback.
 - `GET /health` → `{ status: ok|degraded, version, uptimeSeconds, timestamp, checks }`.
 
 ## Testing

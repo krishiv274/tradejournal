@@ -74,6 +74,7 @@ jobs:
           NODE_ENV: production
           API_PORT: '4000'
           BETTER_AUTH_SECRET: ci-only-secret-that-is-at-least-32-characters-long
+          ENCRYPTION_KEY: Y2ktb25seS1rZXktMzItYnl0ZXMtbG9uZy1lbm91Z2g=
         run: |
           node apps/api/dist/server.js > api.log 2>&1 &
           for i in $(seq 1 30); do

@@ -1,0 +1,85 @@
+{
+  "importer": "zerodha",
+  "rowCount": 7,
+  "skipped": 0,
+  "executions": [
+    {
+      "externalId": "zerodha:id:50001001",
+      "symbol": "RELIANCE",
+      "side": "BUY",
+      "quantity": "10",
+      "price": "2450.50",
+      "fees": "10.3",
+      "executedAt": "2026-11-20T03:50:15.000Z",
+      "assetClass": "EQUITY",
+      "multiplier": "1",
+      "legGroup": null
+    },
+    {
+      "externalId": "zerodha:id:50001002",
+      "symbol": "RELIANCE",
+      "side": "SELL",
+      "quantity": "10",
+      "price": "2475.25",
+      "fees": "15.85",
+      "executedAt": "2026-11-20T04:35:42.000Z",
+      "assetClass": "EQUITY",
+      "multiplier": "1",
+      "legGroup": null
+    },
+    {
+      "externalId": "zerodha:id:60001001",
+      "symbol": "NIFTY26NOVFUT",
+      "side": "SELL",
+      "quantity": "75",
+      "price": "24510.00",
+      "fees": "430.95",
+      "executedAt": "2026-11-20T05:45:00.000Z",
+      "assetClass": "FUTURE",
+      "multiplier": "1",
+      "legGroup": null
+    },
+    {
+      "externalId": "zerodha:id:60001002",
+      "symbol": "NIFTY26NOVFUT",
+      "side": "BUY",
+      "quantity": "75",
+      "price": "24480.50",
+      "fees": "99.97",
+      "executedAt": "2026-11-20T08:15:30.000Z",
+      "assetClass": "FUTURE",
+      "multiplier": "1",
+      "legGroup": null
+    },
+    {
+      "externalId": "zerodha:id:60001003",
+      "symbol": "NIFTY26NOV24500CE",
+      "side": "BUY",
+      "quantity": "75",
+      "price": "120.00",
+      "fees": "27.6",
+      "executedAt": "2026-11-20T08:30:00.000Z",
+      "assetClass": "OPTION",
+      "multiplier": "1",
+      "legGroup": null
+    },
+    {
+      "externalId": "zerodha:id:50001004",
+      "symbol": "TCS",
+      "side": "SELL",
+      "quantity": "5",
+      "price": "3901.05",
+      "fees": "12.67",
+      "executedAt": "2026-11-20T09:50:00.000Z",
+      "assetClass": "EQUITY",
+      "multiplier": "1",
+      "legGroup": null
+    }
+  ],
+  "errors": [
+    {
+      "line": 7,
+      "message": "invalid quantity \"abc\""
+    }
+  ]
+}

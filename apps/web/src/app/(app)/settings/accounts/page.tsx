@@ -13,7 +13,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Field, Input } from '@/components/ui/field';
@@ -25,6 +25,7 @@ import { PNL_LABEL } from '@/lib/labels';
 import { useAccounts, useDeleteAccount, useSetArchived } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { AccountFormDialog } from './account-form';
+import { BrokerConnections } from './broker-connections';
 
 const TYPE_TONE = { LIVE: 'profit', DEMO: 'neutral', PROP: 'accent' } as const;
 const TYPE_LABEL = { LIVE: 'Live', DEMO: 'Demo', PROP: 'Prop' } as const;
@@ -42,6 +43,17 @@ function AccountsView() {
 
   const openCreate = () => router.replace(`${pathname}?new=1`, { scroll: false });
   const closeCreate = () => router.replace(pathname, { scroll: false });
+
+  // Result of a broker OAuth round trip (?connected=zerodha / ?connectError=…).
+  const connected = params.get('connected');
+  const connectError = params.get('connectError');
+  useEffect(() => {
+    if (!connected && !connectError) return;
+    if (connected)
+      toast(`${connected[0]!.toUpperCase()}${connected.slice(1)} connected — first sync done`);
+    else toast(connectError!, 'error');
+    router.replace(pathname, { scroll: false });
+  }, [connected, connectError, pathname, router]);
 
   function toggleArchive(a: AccountDto) {
     const archived = !a.archivedAt;
@@ -249,6 +261,7 @@ function AccountCard({
           <p className="mt-0.5 font-medium">{PNL_LABEL[a.pnlMethod]}</p>
         </div>
       </div>
+      {!archived && <BrokerConnections account={a} />}
     </Card>
   );
 }

@@ -8,3 +8,4 @@ test-results
 .turbo
 packages/db/src/generated
 docs/PROMPT.md
+packages/core/src/import/__golden__
