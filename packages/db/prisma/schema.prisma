@@ -240,8 +240,6 @@ model Execution {
   user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   accountId   String
   account     Account       @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  tradeId     String?
-  trade       Trade?        @relation(fields: [tradeId], references: [id], onDelete: SetNull)
   importJobId String?
   importJob   ImportJob?    @relation(fields: [importJobId], references: [id], onDelete: SetNull)
   symbol      String
@@ -251,52 +249,62 @@ model Execution {
   price       Decimal       @db.Decimal(28, 10)
   fees        Decimal       @default(0) @db.Decimal(28, 10)
   executedAt  DateTime
+  /// Contract multiplier / lot size, carried onto the trade it builds.
+  multiplier  Decimal       @default(1) @db.Decimal(28, 10)
+  /// Legs of one multi-leg order (spread, straddle …) share this id.
+  legGroup    String?
   /// Broker-side id, used to deduplicate re-imports.
   externalId  String?
   raw         Json?
   createdAt   DateTime      @default(now())
+  fills       TradeFill[]
 
   @@unique([accountId, externalId])
   @@index([userId, executedAt])
-  @@index([tradeId])
+  @@index([accountId, executedAt])
   @@map("executions")
 }
 
 /// An aggregated position lifecycle (open → close).
 model Trade {
-  id          String     @id @default(cuid())
-  userId      String
-  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  accountId   String
-  account     Account    @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  strategyId  String?
-  strategy    Strategy?  @relation(fields: [strategyId], references: [id], onDelete: SetNull)
-  symbol      String
-  assetClass  AssetClass @default(EQUITY)
-  side        TradeSide
+  id               String     @id @default(cuid())
+  userId           String
+  user             User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId        String
+  account          Account    @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  strategyId       String?
+  strategy         Strategy?  @relation(fields: [strategyId], references: [id], onDelete: SetNull)
+  symbol           String
+  assetClass       AssetClass @default(EQUITY)
+  side             TradeSide
   /// Contract multiplier / lot size (e.g. NIFTY lot, futures point value). 1 for cash equity.
-  multiplier  Decimal    @default(1) @db.Decimal(28, 10)
-  openedAt    DateTime
-  closedAt    DateTime?
-  quantity    Decimal    @db.Decimal(28, 10)
-  avgEntry    Decimal    @db.Decimal(28, 10)
-  avgExit     Decimal?   @db.Decimal(28, 10)
-  fees        Decimal    @default(0) @db.Decimal(28, 10)
-  grossPnl    Decimal?   @db.Decimal(28, 10)
-  netPnl      Decimal?   @db.Decimal(28, 10)
+  multiplier       Decimal    @default(1) @db.Decimal(28, 10)
+  openedAt         DateTime
+  closedAt         DateTime?
+  quantity         Decimal    @db.Decimal(28, 10)
+  avgEntry         Decimal    @db.Decimal(28, 10)
+  avgExit          Decimal?   @db.Decimal(28, 10)
+  fees             Decimal    @default(0) @db.Decimal(28, 10)
+  grossPnl         Decimal?   @db.Decimal(28, 10)
+  netPnl           Decimal?   @db.Decimal(28, 10)
   /// Planned risk in account currency; the R-multiple is netPnl / initialRisk.
-  initialRisk Decimal?   @db.Decimal(28, 10)
-  rMultiple   Decimal?   @db.Decimal(12, 4)
-  mae         Decimal?   @db.Decimal(28, 10)
-  mfe         Decimal?   @db.Decimal(28, 10)
-  rating      Int?
-  notes       String?
-  screenshots String[]   @default([])
-  isOpen      Boolean    @default(false)
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  initialRisk      Decimal?   @db.Decimal(28, 10)
+  rMultiple        Decimal?   @db.Decimal(12, 4)
+  mae              Decimal?   @db.Decimal(28, 10)
+  mfe              Decimal?   @db.Decimal(28, 10)
+  rating           Int?
+  notes            String?
+  screenshots      String[]   @default([])
+  isOpen           Boolean    @default(false)
+  /// Quantity still held while the trade is open (0 once closed).
+  openQuantity     Decimal    @default(0) @db.Decimal(28, 10)
+  legGroup         String?
+  /// The trade's first entry execution: its identity across rebuilds (annotations follow it).
+  firstExecutionId String?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
 
-  executions  Execution[]
+  fills       TradeFill[]
   tags        TradeTag[]
   ruleChecks  TradeRuleCheck[]
   notesLinked Note[]
@@ -306,6 +314,29 @@ model Trade {
   @@index([accountId, closedAt])
   @@index([userId, symbol])
   @@map("trades")
+}
+
+enum FillRole {
+  ENTRY
+  EXIT
+}
+
+/// Which part of which execution belongs to which trade. A flip execution has two
+/// fills: it closes one trade and opens the next (ADR-018).
+model TradeFill {
+  id            String    @id @default(cuid())
+  tradeId       String
+  trade         Trade     @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+  executionId   String
+  execution     Execution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  role          FillRole
+  quantity      Decimal   @db.Decimal(28, 10)
+  fees          Decimal   @default(0) @db.Decimal(28, 10)
+  realizedGross Decimal   @default(0) @db.Decimal(28, 10)
+
+  @@unique([tradeId, executionId, role])
+  @@index([executionId])
+  @@map("trade_fills")
 }
 
 model Tag {

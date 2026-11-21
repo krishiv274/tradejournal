@@ -1,6 +1,17 @@
-import { money, rMultiple, roundTripPnl, type Money } from '@tradejournal/core';
-import type { AccountType, AssetClass, PrismaClient } from '@tradejournal/db';
+import {
+  indianCharges,
+  money,
+  perUnitCommission,
+  rMultiple,
+  roundTo,
+  sumMoney,
+  ZERO,
+  type IndianSegment,
+  type Money,
+} from '@tradejournal/core';
+import type { AccountType, AssetClass, Prisma, PrismaClient } from '@tradejournal/db';
 import type { Auth } from '../auth.js';
+import { rebuildAccountTrades } from '../services/trade-builder.js';
 
 export const DEMO_EMAIL = 'demo@tradejournal.dev';
 export const DEMO_PASSWORD = 'demo-password-123';
@@ -27,14 +38,17 @@ type Rng = ReturnType<typeof rng>;
 interface Instrument {
   symbol: string;
   assetClass: AssetClass;
-  /** Reference price as a decimal string. */
   price: string;
   tick: string;
   multiplier: string;
   qty: readonly string[];
   /** Typical move per trade as a fraction of price. */
   vol: number;
+  /** Indian segment → charges come from the core charges engine. */
+  segment?: IndianSegment;
 }
+
+type FeeModel = 'INDIA' | 'US_PER_SHARE' | 'FX_PER_LOT';
 
 interface AccountPlan {
   name: string;
@@ -45,18 +59,41 @@ interface AccountPlan {
   type: AccountType;
   initialBalance: string;
   archived: boolean;
-  /** Session open, minutes after UTC midnight, and session length in minutes. */
+  /** Session open (minutes after UTC midnight) and length in minutes. */
   sessionUtc: [number, number];
   trades: number;
-  fees: (turnover: Money, qty: Money) => Money;
+  fees: FeeModel;
+  /** Chance a trade ends with a single fill that flips the position. */
+  flipChance: number;
+  openPosition: boolean;
   instruments: Instrument[];
 }
 
-// Illustrative charges only; the real per-broker/per-exchange fee engine is Phase 2–3.
-const atLeast = (v: Money, min: string): Money => (v.lt(min) ? money(min) : v);
-const indianCharges = (turnover: Money) => money('40').plus(turnover.times('0.0005'));
-const usCommission = (_t: Money, qty: Money) => atLeast(qty.times('0.01'), '2');
-const fxCommission = (_t: Money, lots: Money) => lots.times('7');
+const eq = (symbol: string, price: string, qty: string[], vol: number): Instrument => ({
+  symbol,
+  assetClass: 'EQUITY',
+  price,
+  tick: '0.05',
+  multiplier: '1',
+  qty,
+  vol,
+  segment: 'EQUITY_INTRADAY',
+});
+const us = (
+  symbol: string,
+  price: string,
+  qty: string[],
+  vol: number,
+  cls: AssetClass = 'EQUITY',
+): Instrument => ({
+  symbol,
+  assetClass: cls,
+  price,
+  tick: '0.01',
+  multiplier: '1',
+  qty,
+  vol,
+});
 
 const PLANS: AccountPlan[] = [
   {
@@ -70,44 +107,14 @@ const PLANS: AccountPlan[] = [
     archived: false,
     sessionUtc: [3 * 60 + 45, 375], // 09:15–15:30 IST
     trades: 70,
-    fees: indianCharges,
+    fees: 'INDIA',
+    flipChance: 0.06,
+    openPosition: true,
     instruments: [
-      {
-        symbol: 'RELIANCE',
-        assetClass: 'EQUITY',
-        price: '2450',
-        tick: '0.05',
-        multiplier: '1',
-        qty: ['10', '25', '50'],
-        vol: 0.008,
-      },
-      {
-        symbol: 'INFY',
-        assetClass: 'EQUITY',
-        price: '1520',
-        tick: '0.05',
-        multiplier: '1',
-        qty: ['20', '40', '75'],
-        vol: 0.009,
-      },
-      {
-        symbol: 'HDFCBANK',
-        assetClass: 'EQUITY',
-        price: '1650',
-        tick: '0.05',
-        multiplier: '1',
-        qty: ['15', '30', '60'],
-        vol: 0.007,
-      },
-      {
-        symbol: 'TCS',
-        assetClass: 'EQUITY',
-        price: '3900',
-        tick: '0.05',
-        multiplier: '1',
-        qty: ['5', '10', '20'],
-        vol: 0.007,
-      },
+      eq('RELIANCE', '2450', ['10', '25', '50'], 0.008),
+      eq('INFY', '1520', ['20', '40', '76'], 0.009),
+      eq('HDFCBANK', '1650', ['15', '30', '60'], 0.007),
+      eq('TCS', '3900', ['6', '10', '20'], 0.007),
       {
         symbol: 'NIFTY26NOVFUT',
         assetClass: 'FUTURE',
@@ -116,6 +123,7 @@ const PLANS: AccountPlan[] = [
         multiplier: '75',
         qty: ['1', '2'],
         vol: 0.004,
+        segment: 'FUTURES',
       },
       {
         symbol: 'BANKNIFTY26NOVFUT',
@@ -125,6 +133,7 @@ const PLANS: AccountPlan[] = [
         multiplier: '30',
         qty: ['1', '2'],
         vol: 0.005,
+        segment: 'FUTURES',
       },
     ],
   },
@@ -139,53 +148,15 @@ const PLANS: AccountPlan[] = [
     archived: false,
     sessionUtc: [14 * 60 + 30, 390], // 09:30–16:00 ET (EST)
     trades: 55,
-    fees: usCommission,
+    fees: 'US_PER_SHARE',
+    flipChance: 0.04,
+    openPosition: true,
     instruments: [
-      {
-        symbol: 'AAPL',
-        assetClass: 'EQUITY',
-        price: '228',
-        tick: '0.01',
-        multiplier: '1',
-        qty: ['25', '50', '100'],
-        vol: 0.01,
-      },
-      {
-        symbol: 'NVDA',
-        assetClass: 'EQUITY',
-        price: '140',
-        tick: '0.01',
-        multiplier: '1',
-        qty: ['50', '100', '150'],
-        vol: 0.018,
-      },
-      {
-        symbol: 'MSFT',
-        assetClass: 'EQUITY',
-        price: '420',
-        tick: '0.01',
-        multiplier: '1',
-        qty: ['10', '25', '40'],
-        vol: 0.009,
-      },
-      {
-        symbol: 'TSLA',
-        assetClass: 'EQUITY',
-        price: '250',
-        tick: '0.01',
-        multiplier: '1',
-        qty: ['20', '40', '80'],
-        vol: 0.022,
-      },
-      {
-        symbol: 'SPY',
-        assetClass: 'INDEX',
-        price: '590',
-        tick: '0.01',
-        multiplier: '1',
-        qty: ['10', '20', '30'],
-        vol: 0.005,
-      },
+      us('AAPL', '228', ['26', '50', '100'], 0.01),
+      us('NVDA', '140', ['50', '100', '150'], 0.018),
+      us('MSFT', '420', ['10', '24', '40'], 0.009),
+      us('TSLA', '250', ['20', '40', '80'], 0.022),
+      us('SPY', '590', ['10', '20', '30'], 0.005, 'INDEX'),
     ],
   },
   {
@@ -199,7 +170,9 @@ const PLANS: AccountPlan[] = [
     archived: false,
     sessionUtc: [7 * 60, 600], // London + NY overlap
     trades: 35,
-    fees: fxCommission,
+    fees: 'FX_PER_LOT',
+    flipChance: 0,
+    openPosition: false,
     instruments: [
       {
         symbol: 'EURUSD',
@@ -240,8 +213,10 @@ const PLANS: AccountPlan[] = [
     initialBalance: '100000',
     archived: true,
     sessionUtc: [3 * 60 + 45, 375],
-    trades: 15,
-    fees: indianCharges,
+    trades: 12,
+    fees: 'INDIA',
+    flipChance: 0,
+    openPosition: false,
     instruments: [
       {
         symbol: 'NIFTY26NOV24500CE',
@@ -249,8 +224,9 @@ const PLANS: AccountPlan[] = [
         price: '180',
         tick: '0.05',
         multiplier: '75',
-        qty: ['1', '2', '3'],
+        qty: ['1', '2'],
         vol: 0.12,
+        segment: 'OPTIONS',
       },
       {
         symbol: 'NIFTY26NOV24500PE',
@@ -258,8 +234,9 @@ const PLANS: AccountPlan[] = [
         price: '165',
         tick: '0.05',
         multiplier: '75',
-        qty: ['1', '2', '3'],
+        qty: ['1', '2'],
         vol: 0.12,
+        segment: 'OPTIONS',
       },
     ],
   },
@@ -286,10 +263,9 @@ const NOTES = [
   null,
 ];
 
-function roundToTick(value: Money, tick: string): Money {
-  const t = money(tick);
-  return value.dividedBy(t).toDecimalPlaces(0).times(t);
-}
+const roundToTick = (v: Money, tick: string) => v.dividedBy(tick).toDecimalPlaces(0).times(tick);
+const isWhole = (q: Money) => q.isInteger() && q.gte(2);
+const MIN = 60_000;
 
 /** Last `count` weekdays ending yesterday (UTC dates). */
 function recentWeekdays(count: number, now: Date): Date[] {
@@ -303,72 +279,138 @@ function recentWeekdays(count: number, now: Date): Date[] {
   return days;
 }
 
-function buildTrade(r: Rng, plan: AccountPlan, day: Date) {
-  const inst = r.pick(plan.instruments);
-  const side = r.chance(0.6) ? ('LONG' as const) : ('SHORT' as const);
-  const quantity = money(r.pick(inst.qty));
-  const drift = 1 + (r.next() - 0.5) * 0.06; // instruments wander ±3% across the period
-  const entry = roundToTick(money(inst.price).times(drift.toFixed(6)), inst.tick);
+interface Fill {
+  side: 'BUY' | 'SELL';
+  quantity: Money;
+  price: Money;
+  at: Date;
+  fees: Money;
+}
 
-  // ~54% winners; winners run a bit further than losers (positive expectancy).
+interface TradePlan {
+  inst: Instrument;
+  fills: Fill[];
+  /** Planned risk in money, for R-multiples and MAE/MFE. */
+  risk: Money;
+}
+
+/** Fees per fill. Indian charges are computed for the round trip, then split by value. */
+function applyFees(plan: AccountPlan, inst: Instrument, fills: Fill[]): void {
+  const value = (f: Fill) => f.quantity.times(f.price).times(inst.multiplier);
+  if (plan.fees === 'US_PER_SHARE') {
+    for (const f of fills)
+      f.fees = perUnitCommission({ quantity: f.quantity, rate: '0.005', min: '1' });
+    return;
+  }
+  if (plan.fees === 'FX_PER_LOT') {
+    for (const f of fills) f.fees = roundTo(f.quantity.times('3.5'), 2);
+    return;
+  }
+  const buy = sumMoney(fills.filter((f) => f.side === 'BUY').map(value));
+  const sell = sumMoney(fills.filter((f) => f.side === 'SELL').map(value));
+  const total = indianCharges({ segment: inst.segment!, buyValue: buy, sellValue: sell }).total;
+  const turnover = buy.plus(sell);
+  let allocated: Money = ZERO;
+  fills.forEach((f, i) => {
+    f.fees =
+      i === fills.length - 1
+        ? total.minus(allocated)
+        : roundTo(total.times(value(f)).dividedBy(turnover), 2);
+    allocated = allocated.plus(f.fees);
+  });
+}
+
+/** One round trip: optional scale-in, optional partial exit. */
+function planTrade(r: Rng, plan: AccountPlan, inst: Instrument, start: Date): TradePlan {
+  const long = r.chance(0.6);
+  const [open, close] = long ? (['BUY', 'SELL'] as const) : (['SELL', 'BUY'] as const);
+  const qty = money(r.pick(inst.qty));
+  const drift = (1 + (r.next() - 0.5) * 0.06).toFixed(6);
+  const entry = roundToTick(money(inst.price).times(drift), inst.tick);
+  const dir = long ? 1 : -1;
+  const move = (f: number) => roundToTick(entry.times((1 + dir * f).toFixed(8)), inst.tick);
+
   const win = r.chance(0.54);
   const magnitude = inst.vol * (0.3 + r.next() * (win ? 1.4 : 1.0));
-  const direction = (win ? 1 : -1) * (side === 'LONG' ? 1 : -1);
-  const exit = roundToTick(entry.times((1 + direction * magnitude).toFixed(8)), inst.tick);
+  const exit = move(win ? magnitude : -magnitude);
 
-  const openMinute = plan.sessionUtc[0] + r.int(5, plan.sessionUtc[1] - 60);
-  const openedAt = new Date(day.getTime() + openMinute * 60_000 + r.int(0, 59) * 1000);
-  const closedAt = new Date(openedAt.getTime() + r.int(3, 55) * 60_000);
+  const fills: Fill[] = [];
+  let t = start.getTime();
+  if (isWhole(qty) && r.chance(0.3)) {
+    const first = qty.dividedBy(2).floor();
+    fills.push({ side: open, quantity: first, price: entry, at: new Date(t), fees: ZERO });
+    t += r.int(2, 8) * MIN;
+    fills.push({
+      side: open,
+      quantity: qty.minus(first),
+      price: move(-inst.vol * 0.15),
+      at: new Date(t),
+      fees: ZERO,
+    });
+  } else {
+    fills.push({ side: open, quantity: qty, price: entry, at: new Date(t), fees: ZERO });
+  }
+  t += r.int(3, 40) * MIN;
+  if (isWhole(qty) && r.chance(0.35)) {
+    const partial = qty.dividedBy(2).floor();
+    fills.push({
+      side: close,
+      quantity: partial,
+      price: move(inst.vol * 0.4),
+      at: new Date(t),
+      fees: ZERO,
+    });
+    t += r.int(3, 30) * MIN;
+    fills.push({
+      side: close,
+      quantity: qty.minus(partial),
+      price: exit,
+      at: new Date(t),
+      fees: ZERO,
+    });
+  } else {
+    fills.push({ side: close, quantity: qty, price: exit, at: new Date(t), fees: ZERO });
+  }
+  applyFees(plan, inst, fills);
 
-  const turnover = entry.plus(exit).times(quantity).times(inst.multiplier);
-  const fees = plan.fees(turnover, quantity).toDecimalPlaces(2);
-  const { gross, net } = roundTripPnl({
-    side,
-    quantity,
-    entryPrice: entry,
-    exitPrice: exit,
-    multiplier: inst.multiplier,
-    fees,
-  });
+  const risk = roundTo(
+    money(inst.price)
+      .times((inst.vol * 0.6).toFixed(8))
+      .times(qty)
+      .times(inst.multiplier),
+    2,
+  );
+  return { inst, fills, risk };
+}
 
-  // Planned risk ≈ 0.6 × typical move; MAE/MFE bracket the realised result.
-  const riskPerUnit = money(inst.price).times((inst.vol * 0.6).toFixed(8));
-  const initialRisk = riskPerUnit.times(quantity).times(inst.multiplier).toDecimalPlaces(2);
-  const excursion = (f: number) => initialRisk.times(f.toFixed(4));
-  const mae = (gross.isNeg() ? gross : money('0'))
-    .minus(excursion(r.next() * 0.4))
-    .toDecimalPlaces(2);
-  const mfe = (gross.isPos() ? gross : money('0'))
-    .plus(excursion(r.next() * 0.6))
-    .toDecimalPlaces(2);
-
-  return {
-    inst,
-    side,
-    quantity,
-    entry,
-    exit,
-    openedAt,
-    closedAt,
-    fees,
-    gross,
-    net,
-    initialRisk,
-    r: rMultiple(net, initialRisk)?.toDecimalPlaces(4) ?? null,
-    mae,
-    mfe,
+/**
+ * A flip: the last exit of trade A and the entry of trade B are one fill, so it
+ * closes A and opens B in the other direction in a single execution.
+ */
+function mergeFlip(a: TradePlan, b: TradePlan): Fill[] {
+  const exit = a.fills.at(-1)!;
+  const [entry, ...rest] = b.fills;
+  const merged: Fill = {
+    side: exit.side,
+    quantity: exit.quantity.plus(entry!.quantity),
+    price: exit.price,
+    at: exit.at,
+    fees: exit.fees.plus(entry!.fees),
   };
+  return [...a.fills.slice(0, -1), merged, ...rest];
 }
 
 export interface SeedResult {
   userId: string;
   accounts: number;
   trades: number;
+  executions: number;
 }
 
 /**
- * Creates (or recreates) the demo user with four accounts, ~175 trades and their
- * executions, tags, two strategies, journal entries and a prop evaluation.
+ * Creates (or recreates) the demo user: four accounts whose executions — scale-ins,
+ * partial exits, flips, a multi-leg options spread and an open position — are built
+ * into trades by the core engine, then annotated with tags, strategies and notes.
  */
 export async function seedDemo(
   prisma: PrismaClient,
@@ -396,7 +438,6 @@ export async function seedDemo(
   });
 
   const tags = await Promise.all(TAGS.map((t) => prisma.tag.create({ data: { userId, ...t } })));
-
   const orb = await prisma.strategy.create({
     data: {
       userId,
@@ -441,8 +482,9 @@ export async function seedDemo(
 
   const days = recentWeekdays(45, now);
   let tradeCount = 0;
+  let executionCount = 0;
 
-  for (const plan of PLANS) {
+  for (const [planIndex, plan] of PLANS.entries()) {
     const account = await prisma.account.create({
       data: {
         userId,
@@ -456,7 +498,6 @@ export async function seedDemo(
         archivedAt: plan.archived ? new Date(now.getTime() - 7 * 86_400_000) : null,
       },
     });
-
     if (plan.type === 'PROP') {
       await prisma.propFirmAccount.create({
         data: {
@@ -476,107 +517,155 @@ export async function seedDemo(
       });
     }
 
-    for (let i = 0; i < plan.trades; i++) {
-      const day = days[Math.floor((i / plan.trades) * days.length)]!;
-      const t = buildTrade(r, plan, day);
-      const tagIds = tags.filter(() => r.chance(0.18)).map((tag) => tag.id);
-      const strategyId = r.chance(0.35) ? orb.id : r.chance(0.4) ? vwap.id : null;
-      const ref = `seed-${account.id}-${i}`;
-      await prisma.trade.create({
-        data: {
-          userId,
-          accountId: account.id,
-          strategyId,
-          symbol: t.inst.symbol,
-          assetClass: t.inst.assetClass,
-          side: t.side,
-          multiplier: t.inst.multiplier,
-          openedAt: t.openedAt,
-          closedAt: t.closedAt,
-          quantity: t.quantity.toString(),
-          avgEntry: t.entry.toString(),
-          avgExit: t.exit.toString(),
-          fees: t.fees.toString(),
-          grossPnl: t.gross.toString(),
-          netPnl: t.net.toString(),
-          initialRisk: t.initialRisk.toString(),
-          rMultiple: t.r?.toString() ?? null,
-          mae: t.mae.toString(),
-          mfe: t.mfe.toString(),
-          rating: r.chance(0.7) ? r.int(1, 5) : null,
-          notes: r.pick(NOTES),
-          executions: {
-            createMany: {
-              data: [
-                {
-                  userId,
-                  accountId: account.id,
-                  symbol: t.inst.symbol,
-                  assetClass: t.inst.assetClass,
-                  side: t.side === 'LONG' ? 'BUY' : 'SELL',
-                  quantity: t.quantity.toString(),
-                  price: t.entry.toString(),
-                  fees: t.fees.dividedBy(2).toDecimalPlaces(2).toString(),
-                  executedAt: t.openedAt,
-                  externalId: `${ref}-in`,
-                },
-                {
-                  userId,
-                  accountId: account.id,
-                  symbol: t.inst.symbol,
-                  assetClass: t.inst.assetClass,
-                  side: t.side === 'LONG' ? 'SELL' : 'BUY',
-                  quantity: t.quantity.toString(),
-                  price: t.exit.toString(),
-                  fees: t.fees.minus(t.fees.dividedBy(2).toDecimalPlaces(2)).toString(),
-                  executedAt: t.closedAt,
-                  externalId: `${ref}-out`,
-                },
-              ],
-            },
-          },
-          tags: { create: tagIds.map((tagId) => ({ tagId })) },
-        },
-      });
-      tradeCount++;
-    }
-
-    // One position still open on each active live account.
-    if (plan.type === 'LIVE') {
-      const inst = plan.instruments[0]!;
-      const openedAt = new Date(days.at(-1)!.getTime() + (plan.sessionUtc[0] + 30) * 60_000);
-      await prisma.trade.create({
-        data: {
+    const rows: Prisma.ExecutionCreateManyInput[] = [];
+    const riskByFirstId = new Map<string, Money>();
+    const lastExit = new Map<string, number>();
+    const add = (inst: Instrument, fills: Fill[], risk: Money, legGroup: string | null = null) => {
+      fills.forEach((f, i) => {
+        const id = `${account.id}-x${rows.length}`;
+        if (i === 0) riskByFirstId.set(id, risk);
+        rows.push({
+          id,
           userId,
           accountId: account.id,
           symbol: inst.symbol,
           assetClass: inst.assetClass,
-          side: 'LONG',
+          side: f.side,
+          quantity: f.quantity.toString(),
+          price: f.price.toString(),
+          fees: f.fees.toString(),
+          executedAt: f.at,
           multiplier: inst.multiplier,
-          openedAt,
-          quantity: inst.qty[0]!,
-          avgEntry: inst.price,
-          isOpen: true,
-          executions: {
-            createMany: {
-              data: [
-                {
-                  userId,
-                  accountId: account.id,
-                  symbol: inst.symbol,
-                  assetClass: inst.assetClass,
-                  side: 'BUY',
-                  quantity: inst.qty[0]!,
-                  price: inst.price,
-                  executedAt: openedAt,
-                  externalId: `seed-${account.id}-open`,
-                },
-              ],
-            },
+          legGroup,
+          externalId: `seed-${planIndex}-${rows.length}`,
+        });
+      });
+      lastExit.set(inst.symbol, fills.at(-1)!.at.getTime());
+    };
+    /** Session start time on the given day, never before this symbol's last exit. */
+    const startFor = (inst: Instrument, day: Date) => {
+      const proposed =
+        day.getTime() + (plan.sessionUtc[0] + r.int(5, plan.sessionUtc[1] - 90)) * MIN;
+      return new Date(Math.max(proposed, (lastExit.get(inst.symbol) ?? 0) + MIN));
+    };
+
+    for (let i = 0; i < plan.trades; i++) {
+      const day = days[Math.floor((i / plan.trades) * days.length)]!;
+      const inst = r.pick(plan.instruments);
+      const a = planTrade(r, plan, inst, startFor(inst, day));
+      if (r.chance(plan.flipChance)) {
+        // Second leg starts at A's exit, in the other direction.
+        const exitFill = a.fills.at(-1)!;
+        let b = planTrade(r, plan, inst, exitFill.at);
+        while (b.fills[0]!.side !== exitFill.side) b = planTrade(r, plan, inst, exitFill.at);
+        b.fills[0]!.price = exitFill.price;
+        add(inst, mergeFlip(a, b), a.risk);
+        riskByFirstId.set(`${account.id}-x${rows.length - b.fills.length}`, b.risk);
+        i++;
+      } else {
+        add(inst, a.fills, a.risk);
+      }
+    }
+
+    // Multi-leg: bull call spreads on the paper options account.
+    if (plan.instruments[0]!.assetClass === 'OPTION') {
+      for (let s = 0; s < 3; s++) {
+        const day = days[days.length - 12 + s * 3]!;
+        const t0 = day.getTime() + (plan.sessionUtc[0] + 30) * MIN;
+        const leg = (symbol: string, price: string): Instrument => ({
+          symbol,
+          assetClass: 'OPTION',
+          price,
+          tick: '0.05',
+          multiplier: '75',
+          qty: ['1'],
+          vol: 0.1,
+          segment: 'OPTIONS',
+        });
+        const lower = leg('NIFTY26NOV24400CE', '210');
+        const upper = leg('NIFTY26NOV24600CE', '120');
+        const gain = (r.next() - 0.4) * 60;
+        const longLeg: Fill[] = [
+          { side: 'BUY', quantity: money('1'), price: money('210'), at: new Date(t0), fees: ZERO },
+          {
+            side: 'SELL',
+            quantity: money('1'),
+            price: roundToTick(money((210 + gain).toFixed(2)), '0.05'),
+            at: new Date(t0 + 50 * MIN),
+            fees: ZERO,
           },
+        ];
+        const shortLeg: Fill[] = [
+          { side: 'SELL', quantity: money('1'), price: money('120'), at: new Date(t0), fees: ZERO },
+          {
+            side: 'BUY',
+            quantity: money('1'),
+            price: roundToTick(money((120 + gain * 0.5).toFixed(2)), '0.05'),
+            at: new Date(t0 + 55 * MIN),
+            fees: ZERO,
+          },
+        ];
+        applyFees(plan, lower, longLeg);
+        applyFees(plan, upper, shortLeg);
+        add(lower, longLeg, money('2000'), `spread-${s}`);
+        add(upper, shortLeg, money('2000'), `spread-${s}`);
+      }
+    }
+
+    // One position still open on each live account.
+    if (plan.openPosition) {
+      const inst = plan.instruments[0]!;
+      const at = new Date(
+        Math.max(
+          days.at(-1)!.getTime() + (plan.sessionUtc[0] + 30) * MIN,
+          (lastExit.get(inst.symbol) ?? 0) + MIN,
+        ),
+      );
+      const fills: Fill[] = [
+        { side: 'BUY', quantity: money(inst.qty[0]!), price: money(inst.price), at, fees: ZERO },
+      ];
+      applyFees(plan, inst, fills);
+      add(inst, fills, money('0'));
+    }
+
+    await prisma.execution.createMany({ data: rows });
+    executionCount += rows.length;
+    const built = await rebuildAccountTrades(prisma, { userId, accountId: account.id });
+    tradeCount += built.trades;
+
+    // Journal annotations on the engine-built trades.
+    const trades = await prisma.trade.findMany({
+      where: { accountId: account.id },
+      select: { id: true, firstExecutionId: true, netPnl: true, grossPnl: true, isOpen: true },
+    });
+    for (const t of trades) {
+      const risk = riskByFirstId.get(t.firstExecutionId!) ?? ZERO;
+      const net = money(t.netPnl!.toString());
+      const gross = money(t.grossPnl!.toString());
+      const hasRisk = risk.gt(0) && !t.isOpen;
+      await prisma.trade.update({
+        where: { id: t.id },
+        data: {
+          strategyId: r.chance(0.35) ? orb.id : r.chance(0.4) ? vwap.id : null,
+          rating: r.chance(0.7) ? r.int(1, 5) : null,
+          notes: r.pick(NOTES),
+          initialRisk: hasRisk ? risk.toString() : null,
+          rMultiple: hasRisk ? rMultiple(net, risk)!.toDecimalPlaces(4).toString() : null,
+          mae: t.isOpen
+            ? null
+            : roundTo(
+                (gross.isNeg() ? gross : ZERO).minus(risk.times(r.next().toFixed(4)).times('0.4')),
+                2,
+              ).toString(),
+          mfe: t.isOpen
+            ? null
+            : roundTo(
+                (gross.isPos() ? gross : ZERO).plus(risk.times(r.next().toFixed(4)).times('0.6')),
+                2,
+              ).toString(),
+          tags: { create: tags.filter(() => r.chance(0.18)).map((tag) => ({ tagId: tag.id })) },
         },
       });
-      tradeCount++;
     }
   }
 
@@ -591,7 +680,6 @@ export async function seedDemo(
       },
     });
   }
-
   await prisma.progressRule.createMany({
     data: [
       { userId, name: 'Journal every trading day' },
@@ -600,5 +688,5 @@ export async function seedDemo(
     ],
   });
 
-  return { userId, accounts: PLANS.length, trades: tradeCount };
+  return { userId, accounts: PLANS.length, trades: tradeCount, executions: executionCount };
 }

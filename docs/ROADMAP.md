@@ -4,7 +4,7 @@ Status key: [ ] not started · [~] in progress · [x] done (merged + tagged)
 
 - [x] Phase 0 — Foundations (monorepo, CI, Docker, app shell)
 - [x] Phase 1 — Auth, accounts, data model
-- [ ] Phase 2 — Trade engine & metrics core
+- [x] Phase 2 — Trade engine & metrics core
 - [ ] Phase 3 — Trade import & broker sync
 - [ ] Phase 4 — Dashboard
 - [ ] Phase 5 — Trade log & trade detail
@@ -27,4 +27,9 @@ Status key: [ ] not started · [~] in progress · [x] done (merged + tagged)
 - **Email change** is not supported in settings yet.
 - **Seed fees** are flat approximations; the real Indian charges engine (STT, GST, stamp
   duty, exchange fees) arrives with the trade engine and importers (Phases 2–3).
-- **Exchange calendar** is stored per account but unused until Phase 2.
+- **Exchange calendars** (holidays, session times) are stored per account but not yet used;
+  daily buckets use calendar dates in the account time zone.
+- **MAE/MFE** are computed from price bars by core, but no market-data source exists yet
+  (Phase 10). Seed values are synthetic.
+- **Indian charges** cover NSE/BSE equity, F&O; currency and commodity segments are not modelled.
+- **Rebuild** runs synchronously inside the request; large accounts will move to a job (Phase 3).

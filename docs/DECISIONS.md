@@ -136,3 +136,48 @@ it on lavender-white. The user's choice is stored on their account and applied o
 Motion is CSS keyframes and transitions (page enter, stagger, pop-in, glow), with no
 animation library, and is disabled under `prefers-reduced-motion`. TanStack Query gives
 optimistic updates so actions feel instant.
+
+## ADR-017 — Metric definitions that could reasonably go either way (Phase 2)
+
+**Decision.** (All in `docs/METRICS.md` with worked examples.)
+
+- **Win %** = winners ÷ (winners + losers). Break-even trades are excluded, so a scratch
+  doesn't count as a loss.
+- **Expectancy** = net P&L ÷ all trades (break-evens included): the average result per trade.
+- **Consecutive wins/losses**: a break-even trade ends both streaks.
+- **Daily P&L** buckets a trade by the local calendar date of its _close_ in the account's
+  time zone; hour/weekday buckets use the _open_ time (when the decision was made).
+- **Consistency** = winning days ÷ trading days.
+- **Edge Score** uses the weights from the spec. Ratios scale linearly to 100 at a cap
+  (PF 3, avg win/loss 2.5, win % 60%, recovery factor 3). The drawdown sub-score compares
+  max drawdown with gross profit, so it works without an account balance.
+  **Why.** These are the conventions traders expect from journals and prop dashboards, and
+  they avoid divide-by-zero edge cases. They are centralised, so changing one is a one-line
+  edit plus its worked example.
+
+## ADR-018 — `trade_fills` join table; trade identity = first execution (Phase 2)
+
+**Context.** A flip execution closes one trade and opens the next, so `Execution.tradeId`
+can't represent it. Rebuilding trades from executions (P&L method change, imports) must not
+lose user annotations.
+**Decision.** `trade_fills(tradeId, executionId, role, quantity, fees, realizedGross)`
+replaces `executions.tradeId`. Each trade stores `firstExecutionId`. A rebuild matches
+trades by it and updates them in place, so their relations (tags, notes, strategy, rule
+checks, replays) survive. Trades no longer produced are deleted. The migration copies the
+old links; `down.sql` restores the first link per execution.
+
+## ADR-019 — Where core rounds internally (Phase 2)
+
+**Decision.** Core computes with a 40-significant-digit Decimal and rounds internally in only
+two places, both to 10 dp (the `numeric(28,10)` storage scale): (1) the pro-rata fee share
+of a flip's closing part, and (2) the cost share of a partial exit under WAVG. In both cases
+the remainder goes to the other part (or the final exit), so totals are exact. Property
+tests check this: Σ trade net == cash-flow P&L, and closed-trade P&L is identical across
+FIFO/LIFO/WAVG.
+
+## ADR-020 — Indian charges are dated data, presented as estimates (Phase 2)
+
+**Decision.** STT, exchange, SEBI, stamp duty and GST rates live in `INDIAN_RATES` with an
+`effectiveFrom` date (2024-10-01); brokerage is a pluggable plan (default: discount broker).
+Each component is rounded to paise. The engine is used for estimates (seed data, manual
+entry) — imported broker contract-note charges always take precedence. Not tax advice.
