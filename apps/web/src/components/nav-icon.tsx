@@ -12,6 +12,7 @@ import {
   Sparkles,
   Target,
   Trophy,
+  Upload,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -21,6 +22,7 @@ const ICONS: Record<NavIconName, LucideIcon> = {
   dashboard: LayoutDashboard,
   journal: CalendarDays,
   trades: List,
+  import: Upload,
   notebook: NotebookPen,
   reports: ChartColumn,
   strategies: BookMarked,
