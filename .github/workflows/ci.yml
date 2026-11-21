@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'phase/**']
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Placeholders so env validation passes in build/test steps; services job overrides them.
+  DATABASE_URL: postgresql://tradejournal:tradejournal@localhost:5432/tradejournal?schema=public
+  REDIS_URL: redis://localhost:6379
+  TURBO_TELEMETRY_DISABLED: '1'
+
+jobs:
+  quality:
+    name: Lint · typecheck · unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test:coverage
+      - run: pnpm build
+
+  integration:
+    name: API against real Postgres + Redis
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: tradejournal
+          POSTGRES_PASSWORD: tradejournal
+          POSTGRES_DB: tradejournal
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U tradejournal" --health-interval 5s --health-timeout 3s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @tradejournal/api... build
+      - name: Health endpoint reports ok with live dependencies
+        env:
+          NODE_ENV: production
+          API_PORT: '4000'
+        run: |
+          node apps/api/dist/server.js > api.log 2>&1 &
+          for i in $(seq 1 30); do
+            if body=$(curl -fsS http://localhost:4000/health); then break; fi
+            sleep 1
+          done
+          echo "$body"
+          echo "$body" | grep -q '"status":"ok"' || { cat api.log; exit 1; }
+
+  e2e:
+    name: Playwright e2e
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @tradejournal/web... --filter '!@tradejournal/web' build
+      - run: pnpm --filter @tradejournal/web exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report
+          retention-days: 7

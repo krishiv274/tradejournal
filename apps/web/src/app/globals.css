@@ -1,0 +1,76 @@
+@import 'tailwindcss';
+
+/* Class-based dark mode, toggled by next-themes on <html>. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * TradeJournal design tokens. Components use the semantic names below
+ * (bg-surface, text-muted, text-profit ...), never raw palette values, so the
+ * light and dark themes stay in sync.
+ */
+:root {
+  --background: oklch(0.985 0.003 250);
+  --surface: oklch(1 0 0);
+  --surface-raised: oklch(0.97 0.005 250);
+  --foreground: oklch(0.22 0.02 260);
+  --muted: oklch(0.52 0.02 260);
+  --border: oklch(0.91 0.008 250);
+  --accent: oklch(0.55 0.15 195);
+  --accent-foreground: oklch(0.99 0 0);
+  --accent-soft: oklch(0.94 0.04 195);
+  --profit: oklch(0.58 0.15 155);
+  --loss: oklch(0.58 0.2 25);
+  --warning: oklch(0.75 0.15 75);
+  --ring: oklch(0.55 0.15 195 / 0.5);
+}
+
+.dark {
+  --background: oklch(0.16 0.015 260);
+  --surface: oklch(0.2 0.018 260);
+  --surface-raised: oklch(0.24 0.02 260);
+  --foreground: oklch(0.95 0.005 250);
+  --muted: oklch(0.7 0.015 255);
+  --border: oklch(0.3 0.02 260);
+  --accent: oklch(0.72 0.13 195);
+  --accent-foreground: oklch(0.18 0.02 260);
+  --accent-soft: oklch(0.3 0.05 195);
+  --profit: oklch(0.74 0.15 155);
+  --loss: oklch(0.7 0.18 25);
+  --warning: oklch(0.8 0.14 75);
+  --ring: oklch(0.72 0.13 195 / 0.5);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-soft: var(--accent-soft);
+  --color-profit: var(--profit);
+  --color-loss: var(--loss);
+  --color-warning: var(--warning);
+  --color-ring: var(--ring);
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', Consolas, monospace;
+}
+
+html,
+body {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Tabular figures everywhere numbers line up (P&L tables, KPIs). */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}

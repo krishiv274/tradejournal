@@ -1,0 +1,6 @@
+{
+  "extends": "@tradejournal/config/tsconfig.lib.json",
+  "compilerOptions": {
+    "declaration": false
+  }
+}
