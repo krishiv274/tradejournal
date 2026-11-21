@@ -1,0 +1,73 @@
+{
+  "importer": "mt4",
+  "rowCount": 6,
+  "skipped": 2,
+  "executions": [
+    {
+      "externalId": "mt4:id:50001-open",
+      "symbol": "GBPUSD",
+      "side": "BUY",
+      "quantity": "1.00",
+      "price": "1.27010",
+      "fees": "0",
+      "executedAt": "2026-11-18T07:10:00.000Z",
+      "assetClass": "FOREX",
+      "multiplier": "100000",
+      "legGroup": null
+    },
+    {
+      "externalId": "mt4:id:50001-close",
+      "symbol": "GBPUSD",
+      "side": "SELL",
+      "quantity": "1.00",
+      "price": "1.27235",
+      "fees": "7",
+      "executedAt": "2026-11-18T11:20:00.000Z",
+      "assetClass": "FOREX",
+      "multiplier": "100000",
+      "legGroup": null
+    },
+    {
+      "externalId": "mt4:id:50002-open",
+      "symbol": "USDJPY",
+      "side": "SELL",
+      "quantity": "0.50",
+      "price": "154.320",
+      "fees": "0",
+      "executedAt": "2026-11-18T13:00:00.000Z",
+      "assetClass": "FOREX",
+      "multiplier": "649.756097561",
+      "legGroup": null
+    },
+    {
+      "externalId": "mt4:id:50002-close",
+      "symbol": "USDJPY",
+      "side": "BUY",
+      "quantity": "0.50",
+      "price": "153.910",
+      "fees": "5.6",
+      "executedAt": "2026-11-19T08:05:00.000Z",
+      "assetClass": "FOREX",
+      "multiplier": "649.756097561",
+      "legGroup": null
+    },
+    {
+      "externalId": "mt4:id:50004-open",
+      "symbol": "XAUUSD",
+      "side": "SELL",
+      "quantity": "0.20",
+      "price": "2650.10",
+      "fees": "0",
+      "executedAt": "2026-11-20T06:30:00.000Z",
+      "assetClass": "CFD",
+      "multiplier": "100",
+      "legGroup": null
+    }
+  ],
+  "errors": [
+    {
+      "line": 7,
+      "message": "invalid price \"1.08x00\""
+    }
+  ]
+}

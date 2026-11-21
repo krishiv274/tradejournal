@@ -1,0 +1,61 @@
+{
+  "importer": "mt5",
+  "rowCount": 6,
+  "skipped": 1,
+  "executions": [
+    {
+      "externalId": "mt5:id:1001",
+      "symbol": "EURUSD",
+      "side": "BUY",
+      "quantity": "1",
+      "price": "1.08420",
+      "fees": "3.5",
+      "executedAt": "2026-11-18T08:15:02.000Z",
+      "assetClass": "FOREX",
+      "multiplier": "100000",
+      "legGroup": null
+    },
+    {
+      "externalId": "mt5:id:1002",
+      "symbol": "EURUSD",
+      "side": "SELL",
+      "quantity": "1",
+      "price": "1.08515",
+      "fees": "3.5",
+      "executedAt": "2026-11-18T09:42:30.000Z",
+      "assetClass": "FOREX",
+      "multiplier": "100000",
+      "legGroup": null
+    },
+    {
+      "externalId": "mt5:id:1003",
+      "symbol": "XAUUSD",
+      "side": "SELL",
+      "quantity": "0.5",
+      "price": "2648.20",
+      "fees": "2.5",
+      "executedAt": "2026-11-19T12:05:00.000Z",
+      "assetClass": "CFD",
+      "multiplier": "100",
+      "legGroup": null
+    },
+    {
+      "externalId": "mt5:id:1004",
+      "symbol": "XAUUSD",
+      "side": "BUY",
+      "quantity": "0.5",
+      "price": "2641.70",
+      "fees": "3.7",
+      "executedAt": "2026-11-19T14:30:10.000Z",
+      "assetClass": "CFD",
+      "multiplier": "100",
+      "legGroup": null
+    }
+  ],
+  "errors": [
+    {
+      "line": 11,
+      "message": "volume must be positive, got \"-1\""
+    }
+  ]
+}

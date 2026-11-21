@@ -1,0 +1,73 @@
+{
+  "importer": "generic",
+  "rowCount": 6,
+  "skipped": 0,
+  "executions": [
+    {
+      "externalId": "generic:id:t-1",
+      "symbol": "BTCUSDT",
+      "side": "BUY",
+      "quantity": "0.015",
+      "price": "91250.10",
+      "fees": "0.55",
+      "executedAt": "2026-11-20T08:01:02.000Z",
+      "assetClass": "EQUITY",
+      "multiplier": "1",
+      "legGroup": null
+    },
+    {
+      "externalId": "generic:id:t-2",
+      "symbol": "BTCUSDT",
+      "side": "BUY",
+      "quantity": "0.010",
+      "price": "91251.00",
+      "fees": "0.37",
+      "executedAt": "2026-11-20T08:01:02.000Z",
+      "assetClass": "EQUITY",
+      "multiplier": "1",
+      "legGroup": null
+    },
+    {
+      "externalId": "generic:id:t-3",
+      "symbol": "BTCUSDT",
+      "side": "SELL",
+      "quantity": "0.025",
+      "price": "91580.00",
+      "fees": "0.92",
+      "executedAt": "2026-11-20T09:30:45.000Z",
+      "assetClass": "EQUITY",
+      "multiplier": "1",
+      "legGroup": null
+    },
+    {
+      "externalId": "generic:g:2026-11-20T10:00:00.000Z|ETHUSDT|SELL|0.5|3120.40#1",
+      "symbol": "ETHUSDT",
+      "side": "SELL",
+      "quantity": "0.5",
+      "price": "3120.40",
+      "fees": "0.62",
+      "executedAt": "2026-11-20T10:00:00.000Z",
+      "assetClass": "EQUITY",
+      "multiplier": "1",
+      "legGroup": null
+    },
+    {
+      "externalId": "generic:g:2026-11-20T10:20:00.000Z|ETHUSDT|BUY|0.5|3101.10#1",
+      "symbol": "ETHUSDT",
+      "side": "BUY",
+      "quantity": "0.5",
+      "price": "3101.10",
+      "fees": "0.62",
+      "executedAt": "2026-11-20T10:20:00.000Z",
+      "assetClass": "EQUITY",
+      "multiplier": "1",
+      "legGroup": null
+    }
+  ],
+  "errors": [
+    {
+      "line": 7,
+      "message": "unrecognised side \"HOLD\""
+    }
+  ]
+}

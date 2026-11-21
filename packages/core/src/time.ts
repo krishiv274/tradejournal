@@ -47,3 +47,66 @@ export function localParts(at: Date, timeZone: string): LocalParts {
 export function localDate(at: Date, timeZone: string): string {
   return localParts(at, timeZone).date;
 }
+
+const offsetFormatters = new Map<string, Intl.DateTimeFormat>();
+
+/** Milliseconds the zone is ahead of UTC at `at` (e.g. +19 800 000 for Asia/Kolkata). */
+export function zoneOffsetMs(at: Date, timeZone: string): number {
+  let f = offsetFormatters.get(timeZone);
+  if (!f) {
+    f = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+      second: 'numeric',
+      hourCycle: 'h23',
+    });
+    offsetFormatters.set(timeZone, f);
+  }
+  const p: Record<string, number> = {};
+  for (const part of f.formatToParts(at)) p[part.type] = Number(part.value);
+  const asUtc = Date.UTC(p.year!, p.month! - 1, p.day!, p.hour!, p.minute!, p.second!);
+  return asUtc - (at.getTime() - at.getUTCMilliseconds());
+}
+
+export interface WallTime {
+  year: number;
+  /** 1–12 */
+  month: number;
+  day: number;
+  hour?: number;
+  minute?: number;
+  second?: number;
+  millisecond?: number;
+}
+
+/**
+ * The UTC instant of a wall-clock time in an IANA zone (DST-aware). A time that
+ * falls in a spring-forward gap resolves to the instant after the gap; a time
+ * repeated at fall-back resolves to its first (daylight-time) occurrence.
+ */
+export function zonedTimeToUtc(t: WallTime, timeZone: string): Date {
+  const wall = Date.UTC(
+    t.year,
+    t.month - 1,
+    t.day,
+    t.hour ?? 0,
+    t.minute ?? 0,
+    t.second ?? 0,
+    t.millisecond ?? 0,
+  );
+  // A zone changes offset at most once within ±12 h, so the offsets in force 12 h
+  // before and after cover every case. A candidate is valid when it maps back to the
+  // same wall time under its own offset.
+  const before = zoneOffsetMs(new Date(wall - 12 * 3_600_000), timeZone);
+  const after = zoneOffsetMs(new Date(wall + 12 * 3_600_000), timeZone);
+  const valid = [before, after]
+    .map((offset) => ({ offset, at: wall - offset }))
+    .filter((c) => zoneOffsetMs(new Date(c.at), timeZone) === c.offset)
+    .map((c) => c.at);
+  if (valid.length === 0) return new Date(wall - before); // spring-forward gap → shift forward
+  return new Date(Math.min(...valid)); // two valid = fall-back overlap → first occurrence
+}

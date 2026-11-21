@@ -1,0 +1,61 @@
+{
+  "importer": "angelone",
+  "rowCount": 5,
+  "skipped": 0,
+  "executions": [
+    {
+      "externalId": "angelone:id:AB0001",
+      "symbol": "SBIN",
+      "side": "BUY",
+      "quantity": "50",
+      "price": "820.15",
+      "fees": "17.23",
+      "executedAt": "2026-11-20T03:55:10.000Z",
+      "assetClass": "EQUITY",
+      "multiplier": "1",
+      "legGroup": null
+    },
+    {
+      "externalId": "angelone:id:AB0002",
+      "symbol": "SBIN",
+      "side": "SELL",
+      "quantity": "50",
+      "price": "826.40",
+      "fees": "26.46",
+      "executedAt": "2026-11-20T09:25:00.000Z",
+      "assetClass": "EQUITY",
+      "multiplier": "1",
+      "legGroup": null
+    },
+    {
+      "externalId": "angelone:id:AB0003",
+      "symbol": "NIFTY26NOV24400PE",
+      "side": "BUY",
+      "quantity": "150",
+      "price": "98.50",
+      "fees": "30.16",
+      "executedAt": "2026-11-20T04:30:00.000Z",
+      "assetClass": "OPTION",
+      "multiplier": "1",
+      "legGroup": null
+    },
+    {
+      "externalId": "angelone:id:AB0004",
+      "symbol": "NIFTY26NOV24400PE",
+      "side": "SELL",
+      "quantity": "150",
+      "price": "112.25",
+      "fees": "47.43",
+      "executedAt": "2026-11-20T05:10:00.000Z",
+      "assetClass": "OPTION",
+      "multiplier": "1",
+      "legGroup": null
+    }
+  ],
+  "errors": [
+    {
+      "line": 8,
+      "message": "unrecognised side \"X\""
+    }
+  ]
+}

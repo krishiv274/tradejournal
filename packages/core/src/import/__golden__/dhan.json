@@ -1,0 +1,37 @@
+{
+  "importer": "dhan",
+  "rowCount": 4,
+  "skipped": 1,
+  "executions": [
+    {
+      "externalId": "dhan:g:2026-11-20T04:10:02.000Z|TATAMOTORS|BUY|100|780.30#1",
+      "symbol": "TATAMOTORS",
+      "side": "BUY",
+      "quantity": "100",
+      "price": "780.30",
+      "fees": "28.77",
+      "executedAt": "2026-11-20T04:10:02.000Z",
+      "assetClass": "EQUITY",
+      "multiplier": "1",
+      "legGroup": null
+    },
+    {
+      "externalId": "dhan:g:2026-11-20T07:40:44.000Z|TATAMOTORS|SELL|100|786.95#1",
+      "symbol": "TATAMOTORS",
+      "side": "SELL",
+      "quantity": "100",
+      "price": "786.95",
+      "fees": "46.13",
+      "executedAt": "2026-11-20T07:40:44.000Z",
+      "assetClass": "EQUITY",
+      "multiplier": "1",
+      "legGroup": null
+    }
+  ],
+  "errors": [
+    {
+      "line": 5,
+      "message": "quantity must be positive, got \"0\""
+    }
+  ]
+}

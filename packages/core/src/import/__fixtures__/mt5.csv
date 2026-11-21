@@ -1,0 +1,11 @@
+Trade History Report
+Name:,Demo Trader
+Account:,"12345678 (USD, Example-Server, real, Hedge)"
+Deals
+Time,Deal,Symbol,Type,Direction,Volume,Price,Order,Commission,Fee,Swap,Profit,Balance,Comment
+2026.11.18 08:00:00,1000,,balance,,,,,0.00,0.00,0.00,100000.00,100000.00,Deposit
+2026.11.18 10:15:02,1001,EURUSD,buy,in,1,1.08420,2001,-3.50,0.00,0.00,0.00,100000.00,
+2026.11.18 11:42:30,1002,EURUSD,sell,out,1,1.08515,2002,-3.50,0.00,0.00,95.00,100091.50,
+2026.11.19 14:05:00,1003,XAUUSD,sell,in,0.5,2648.20,2003,-2.50,0.00,0.00,0.00,100091.50,
+2026.11.19 16:30:10,1004,XAUUSD,buy,out,0.5,2641.70,2004,-2.50,0.00,-1.20,325.00,100412.80,
+2026.11.20 09:00:00,1005,GBPUSD,buy,in,-1,1.27000,2005,0.00,0.00,0.00,0.00,100412.80,
