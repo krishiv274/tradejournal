@@ -46,6 +46,7 @@ export function zerodhaConnector(creds: Credentials, fetchFn: FetchLike): Broker
     id: 'zerodha',
     label: 'Zerodha (Kite Connect)',
     configured: Boolean(creds.key && creds.secret),
+    currencies: ['INR'],
     authorizeUrl(state) {
       const params = new URLSearchParams({ v: '3', api_key: creds.key ?? '' });
       // Kite passes redirect_params back to the registered redirect URL untouched.
@@ -121,6 +122,7 @@ export function upstoxConnector(creds: Credentials, fetchFn: FetchLike): BrokerC
     id: 'upstox',
     label: 'Upstox (API v2)',
     configured: Boolean(creds.key && creds.secret),
+    currencies: ['INR'],
     authorizeUrl(state, redirectUri) {
       const params = new URLSearchParams({
         response_type: 'code',

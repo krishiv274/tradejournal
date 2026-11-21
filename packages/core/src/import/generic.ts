@@ -64,6 +64,9 @@ const ALIASES: Record<keyof ColumnMapping, readonly string[]> = {
     'scrip name',
     'item',
     'tradingsymbol',
+    'pair',
+    'market',
+    'asset',
     'name',
   ],
   side: [
@@ -76,7 +79,17 @@ const ALIASES: Record<keyof ColumnMapping, readonly string[]> = {
     'transaction type',
     'direction',
   ],
-  quantity: ['quantity', 'qty', 'shares', 'volume', 'size', 'lots', 'filled qty'],
+  quantity: [
+    'quantity',
+    'qty',
+    'shares',
+    'volume',
+    'size',
+    'lots',
+    'filled qty',
+    'executed',
+    'filled',
+  ],
   price: [
     'price',
     'trade price',

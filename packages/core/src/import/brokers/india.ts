@@ -3,6 +3,7 @@ import { money } from '../../money.js';
 import {
   defineImporter,
   type AssetClassCode,
+  type ImportedExecution,
   type ImportOptions,
   type ParsedFill,
 } from '../importer.js';
@@ -195,3 +196,49 @@ export const dhan = defineImporter({
     });
   },
 });
+
+/**
+ * A fill from an Indian broker's API (Kite, Upstox) as an import row. The key
+ * matches the file importer's (`zerodha:id:<trade id>`), so a synced fill and the
+ * same fill in a later tradebook upload dedupe against each other. The product
+ * (CNC = delivery, MIS = intraday) decides the equity charges segment.
+ */
+export function indianFillFromApi(
+  broker: string,
+  f: {
+    id: string;
+    symbol: string;
+    side: 'BUY' | 'SELL';
+    quantity: string;
+    price: string;
+    executedAt: Date;
+    exchange: string;
+    product: string;
+  },
+): ImportedExecution {
+  const fill = indianFill(
+    { timeZone: 'UTC', equityProduct: f.product.toUpperCase() === 'CNC' ? 'DELIVERY' : 'INTRADAY' },
+    {
+      id: f.id,
+      symbol: f.symbol,
+      side: f.side,
+      quantity: parsePositive(f.quantity, 'quantity'),
+      price: parsePrice(f.price),
+      executedAt: f.executedAt,
+      exchange: f.exchange,
+      segmentHint: /FO|NFO|BFO/i.test(f.exchange) ? 'FO' : '',
+    },
+  );
+  return {
+    externalId: `${broker}:id:${f.id}`,
+    symbol: fill.symbol,
+    side: fill.side,
+    quantity: fill.quantity,
+    price: fill.price,
+    fees: fill.fees ?? '0',
+    executedAt: fill.executedAt,
+    assetClass: fill.assetClass ?? 'EQUITY',
+    multiplier: fill.multiplier ?? '1',
+    legGroup: null,
+  };
+}

@@ -92,7 +92,8 @@ export async function importRoutes(
     return account;
   }
 
-  async function parseUploadRequest(request: FastifyRequest) {
+  /** `forImport`: a real import needs a complete mapping; a preview is how you get one. */
+  async function parseUploadRequest(request: FastifyRequest, forImport: boolean) {
     const upload = await readMultipart(request);
     const fields = parseOr400(uploadFields, upload.fields);
     const mapping = jsonField(columnMappingSchema, upload.fields.mapping, 'mapping');
@@ -104,8 +105,9 @@ export async function importRoutes(
     ) {
       throw new HttpError(400, `Unknown importer "${fields.importer}"`);
     }
-    if (fields.importer === 'generic' && !mapping)
+    if (forImport && fields.importer === 'generic' && !mapping) {
       throw new HttpError(400, 'Generic import needs a column mapping');
+    }
     const account = await ownedAccount(request.userId, fields.accountId);
     return { upload, fields, mapping, options, account };
   }
@@ -121,7 +123,7 @@ export async function importRoutes(
 
   // Dry run for the import wizard: detection, columns, sample rows and errors. Nothing is saved.
   app.post('/api/imports/preview', async (request): Promise<ImportPreview> => {
-    const { upload, fields, mapping, options, account } = await parseUploadRequest(request);
+    const { upload, fields, mapping, options, account } = await parseUploadRequest(request, false);
     let sheet: string[][];
     try {
       sheet = await readUpload(upload.file);
@@ -164,7 +166,7 @@ export async function importRoutes(
   });
 
   app.post('/api/imports', async (request, reply) => {
-    const { upload, fields, mapping, options, account } = await parseUploadRequest(request);
+    const { upload, fields, mapping, options, account } = await parseUploadRequest(request, true);
     const job = await prisma.importJob.create({
       data: {
         userId: request.userId,

@@ -52,6 +52,7 @@ export async function connectionRoutes(app: FastifyInstance, deps: ConnectionDep
       id: c.id,
       label: c.label,
       configured: c.configured,
+      currencies: c.currencies,
     })),
   );
 

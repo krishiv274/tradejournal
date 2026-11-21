@@ -477,3 +477,19 @@ describe('generic importer', () => {
     expect(keys[1]!.endsWith('#2')).toBe(true);
   });
 });
+
+describe('mapping suggestions for exchange exports', () => {
+  it('recognises crypto-style headers', () => {
+    expect(
+      suggestMapping(['Date (UTC)', 'Pair', 'Side', 'Executed', 'Price', 'Fee', 'Trade ID']),
+    ).toEqual({
+      date: 'Date (UTC)',
+      symbol: 'Pair',
+      side: 'Side',
+      quantity: 'Executed',
+      price: 'Price',
+      fees: 'Fee',
+      id: 'Trade ID',
+    });
+  });
+});

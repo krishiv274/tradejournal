@@ -17,6 +17,8 @@ export interface BrokerConnector {
   label: string;
   /** Server has API credentials for this broker. */
   configured: boolean;
+  /** Account currencies this broker can hold (the UI only offers it for those). */
+  currencies: string[];
   authorizeUrl(state: string, redirectUri: string): string;
   /** Reads the one-time code from the callback query. */
   codeFrom(query: Record<string, string | undefined>): string | undefined;

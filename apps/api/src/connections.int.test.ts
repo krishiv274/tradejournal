@@ -113,8 +113,8 @@ describe('broker connections', () => {
   it('lists connectors and whether each is configured', async () => {
     const list = (await as(h.app, alice).get('/api/brokers')).json();
     expect(list).toEqual([
-      { id: 'zerodha', label: 'Zerodha (Kite Connect)', configured: true },
-      { id: 'upstox', label: 'Upstox (API v2)', configured: false },
+      { id: 'zerodha', label: 'Zerodha (Kite Connect)', configured: true, currencies: ['INR'] },
+      { id: 'upstox', label: 'Upstox (API v2)', configured: false, currencies: ['INR'] },
     ]);
   });
 

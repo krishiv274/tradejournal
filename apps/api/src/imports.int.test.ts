@@ -62,6 +62,21 @@ describe('file import', () => {
     expect(await h.prisma.execution.count({ where: { accountId } })).toBe(0);
   });
 
+  it('previewing Generic without a mapping returns the headers and a suggested mapping', async () => {
+    const accountId = await account(alice, 'UTC', 'USD');
+    const res = await upload(
+      h.app,
+      alice,
+      '/api/imports/preview',
+      { name: 'g.csv', content: fixture('generic.csv') },
+      { accountId, importer: 'generic' },
+    );
+    expect(res.statusCode).toBe(200);
+    const preview = importPreviewSchema.parse(res.json());
+    expect(preview).toMatchObject({ importer: 'generic', parsedCount: 0 });
+    expect(preview.suggestedMapping).toMatchObject({ symbol: 'Pair', quantity: 'Executed' });
+  });
+
   it('imports, reports bad rows without failing, and builds trades', async () => {
     const accountId = await account(alice);
     const res = await importFile(alice, accountId, 'zerodha.csv');

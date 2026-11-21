@@ -200,6 +200,7 @@ export const brokerInfoSchema = z.object({
   label: z.string(),
   /** API credentials are configured on the server. */
   configured: z.boolean(),
+  currencies: z.array(z.string()),
 });
 export type BrokerInfo = z.infer<typeof brokerInfoSchema>;
 

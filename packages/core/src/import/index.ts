@@ -13,6 +13,7 @@ export * from './importer.js';
 export * from './generic.js';
 export { FUTURES_POINT_VALUE, futuresRoot } from './brokers/futures.js';
 export { metaTraderContract } from './brokers/metatrader.js';
+export { indianFillFromApi } from './brokers/india.js';
 
 /** Registered importers, most specific header signature first (detection order). */
 export const IMPORTERS: readonly BrokerImporter[] = [
