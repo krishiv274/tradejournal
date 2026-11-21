@@ -13,7 +13,7 @@ async function main(): Promise<void> {
     const result = await seedDemo(prisma, auth);
     process.stdout.write(
       `Seeded demo user ${DEMO_EMAIL} / ${DEMO_PASSWORD}: ` +
-        `${result.accounts} accounts, ${result.trades} trades.\n`,
+        `${result.accounts} accounts, ${result.executions} executions → ${result.trades} trades.\n`,
     );
   } finally {
     await prisma.$disconnect();

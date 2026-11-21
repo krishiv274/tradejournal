@@ -3,6 +3,7 @@ import { accountCreateSchema, accountUpdateSchema, type AccountDto } from '@trad
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { notFound, parseOr400 } from '../http.js';
+import { rebuildAccountTrades } from '../services/trade-builder.js';
 
 const WITH_COUNT = { _count: { select: { trades: true } } } as const;
 type AccountRow = Prisma.AccountGetPayload<{ include: typeof WITH_COUNT }>;
@@ -81,13 +82,20 @@ export async function accountRoutes(app: FastifyInstance, { prisma }: { prisma: 
   app.patch('/api/accounts/:id', async (request) => {
     const { id } = parseOr400(idParams, request.params);
     const input = parseOr400(accountUpdateSchema, request.body);
+    const before = await findOwned(request.userId, id);
+    await prisma.account.update({ where: { id }, data: input });
+    // The costing method changes how partial exits realize P&L: recompute the trades.
+    if (input.pnlMethod && input.pnlMethod !== before.pnlMethod) {
+      await rebuildAccountTrades(prisma, { userId: request.userId, accountId: id });
+    }
+    return toAccountDto(await findOwned(request.userId, id));
+  });
+
+  // Recompute this account's trades from its executions (used after imports/edits).
+  app.post('/api/accounts/:id/rebuild', async (request) => {
+    const { id } = parseOr400(idParams, request.params);
     await findOwned(request.userId, id);
-    const account = await prisma.account.update({
-      where: { id },
-      data: input,
-      include: WITH_COUNT,
-    });
-    return toAccountDto(account);
+    return rebuildAccountTrades(prisma, { userId: request.userId, accountId: id });
   });
 
   // Archive keeps every trade but removes the account from analytics (see trades.ts).
