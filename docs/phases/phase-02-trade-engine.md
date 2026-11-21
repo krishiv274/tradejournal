@@ -59,10 +59,22 @@ uses the engine to rebuild an account's trades from its executions.
 
 ## Acceptance criteria
 
-- [ ] ≥95% coverage (lines, branches, functions, statements) on `packages/core`
-- [ ] Every formula in `docs/METRICS.md` has a worked example mirrored by a named test
-- [ ] Property tests: Σ trade P&L == cash-flow P&L; closed-trade P&L independent of costing
+- [x] ≥95% coverage (lines, branches, functions, statements) on `packages/core`
+- [x] Every formula in `docs/METRICS.md` has a worked example mirrored by a named test
+- [x] Property tests: Σ trade P&L == cash-flow P&L; closed-trade P&L independent of costing
       method; quantities and fees fully allocated; daily sum == total
-- [ ] DST and timezone edge cases tested (New York spring/fall, Kolkata +5:30, midnight)
-- [ ] API rebuild uses the engine; annotations survive a rebuild
-- [ ] Lint, typecheck, unit, integration and e2e green locally and in CI
+- [x] DST and timezone edge cases tested (New York spring/fall, Kolkata +5:30, midnight)
+- [x] API rebuild uses the engine; annotations survive a rebuild
+- [x] Lint, typecheck, unit, integration and e2e green locally and in CI
+
+## Outcome
+
+All acceptance criteria verified on 2026-11-21. `packages/core`: 119 tests, 100% statements,
+branches, functions and lines; 5 fast-check properties × 300 random books (Σ trades == cash
+flow under FIFO/LIFO/WAVG, closed P&L method-independent, exact quantity/fee allocation,
+open trades == net position, daily/equity/summary totals agree); DST and offset cases for
+New York (both transitions) and Kolkata; every METRICS.md citation checked against a real
+test. API: 42 integration tests including rebuild-preserves-annotations, P&L method change,
+R recomputation, stale-trade removal and isolation; the seed's stored trades match a fresh
+engine run and reconcile to cash flow. Migration 2 verified up → down → up and applied to a
+DB with Phase 1 data (352 links preserved). 19 e2e tests green. CI run 44934185294 green.
