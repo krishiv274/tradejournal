@@ -4,6 +4,34 @@ All notable changes are recorded here, per phase (Keep a Changelog format).
 
 ## [Unreleased]
 
+## [0.4.0-phase03] — 2026-11-22 — Trade import & broker sync
+
+### Added
+
+- Core import layer: RFC 4180 CSV, header-row discovery, DST-aware wall time → UTC, strict
+  date/number/side parsing, declarative importers for Zerodha, Upstox, Angel One, Dhan, MT4, MT5,
+  NinjaTrader, Tradovate, IBKR (Flex) and thinkorswim, plus a mapping-driven Generic CSV.
+- Golden-file tests per importer (fixtures with valid, skipped and malformed rows).
+- Indian charges estimated per fill for tradebooks and APIs; MT4 FX conversion to account currency.
+- API: upload preview (dry run), import jobs with row error reports and undo, CSV + XLSX,
+  idempotent re-import via `(accountId, externalId)`, manual trade entry, execution CRUD.
+- Broker sync: Zerodha Kite Connect and Upstox v2 connectors, signed OAuth state, AES-256-GCM
+  token encryption, scheduled sync, failures surfaced as connection status + message.
+- BullMQ job queue with an in-process worker and scheduler; inline fallback without Redis.
+- Web: Import section (upload wizard with instant preview and column mapping, live job report,
+  error-report CSV, history, manual entry, executions table) and broker connections in Settings.
+- Migration: execution source, import-job counts/errors/mapping, connection sync status.
+
+### Changed
+
+- Production now requires `ENCRYPTION_KEY`.
+- `@tradejournal/core` exposes a `./time` entry for the web app.
+
+### Fixed
+
+- Partial execution edits no longer reset fees (zod `.partial()` kept defaults).
+- Excel times no longer lose a second to floating-point day fractions.
+
 ## [0.3.0-phase02] — 2026-11-21 — Trade engine & metrics core
 
 ### Added

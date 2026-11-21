@@ -181,3 +181,51 @@ FIFO/LIFO/WAVG.
 `effectiveFrom` date (2024-10-01); brokerage is a pluggable plan (default: discount broker).
 Each component is rounded to paise. The engine is used for estimates (seed data, manual
 entry) — imported broker contract-note charges always take precedence. Not tax advice.
+
+## ADR-021 — Background jobs: BullMQ in the API process, inline fallback (Phase 3)
+
+**Decision.** Imports and broker syncs run as jobs on one BullMQ queue, with the worker
+inside the API process (concurrency 2). A job scheduler enqueues `sync-all` every
+`SYNC_INTERVAL_MINUTES`. Imports retry up to 3 times with backoff; they are idempotent, so a
+retry never duplicates. When Redis doesn't answer at boot in dev/test (or `JOBS_INLINE=true`),
+jobs run inline in the request and scheduled sync is off; production never falls back.
+**Why.** One deployable keeps the stack small now. The worker can move to its own entrypoint
+later without changing job code. Inline mode keeps a fresh clone and the tests simple.
+**Trade-off.** The upload travels in the job payload (base64, 10 MB default limit) instead of
+object storage. Files are never stored after processing, which keeps user data minimal.
+
+## ADR-022 — Importers are pure core code; dedupe by stable external ids (Phase 3)
+
+**Decision.** Parsing lives in `packages/core/src/import` (no I/O): CSV parsing, header-row
+discovery, strict value parsing, and declarative per-broker importers matched by header
+aliases. The API only turns files into rows (CSV text, or XLSX via `read-excel-file` with
+numbers kept as exact strings). Every fill gets `externalId = <importer>:<key>`. The key is the
+broker's fill/trade id when present, otherwise a deterministic content key plus the
+occurrence count in the file. `(accountId, externalId)` is unique and inserts use
+`skipDuplicates`, so re-importing is a no-op. API syncs share the namespace
+(`zerodha:id:<trade id>`), so a synced fill and the same fill in a later tradebook upload
+dedupe against each other.
+**Row errors** (line, reason, original values) never abort a file. Only an unreadable file, or a
+file-level mismatch with nothing importable, fails the job.
+**Caveat.** Broker layouts are matched by aliases from representative exports. Real user files
+may need more aliases; the Generic mapping is the fallback (ROADMAP gap).
+
+## ADR-023 — Broker sync only through official APIs; tokens encrypted at rest (Phase 3)
+
+**Decision.** Connectors exist only where the broker offers a documented API (Zerodha Kite
+Connect v3, Upstox API v2). No scraping, no storing broker passwords. OAuth-style flow with
+HMAC-signed, 10-minute state bound to the user. Sessions are sealed with AES-256-GCM
+(`ENCRYPTION_KEY`, versioned `v1.` format, authenticated). Both brokers expire sessions daily
+at 06:00 IST, so expiry is stored and an expired connection reports "Reconnect" instead of
+calling the API. Failures set the connection to `ERROR` with a user-safe `lastError`, shown in
+the UI until a later sync succeeds. Each sync is also recorded as an import job.
+
+## ADR-024 — Charges and currency conversion where exports leave them out (Phase 3)
+
+**Decision.** Indian tradebooks and APIs omit charges, so each fill gets an estimate from the
+core charges engine (ADR-020). Equity defaults to intraday unless the user ticks "delivery"
+(API syncs use the CNC/MIS product). MT4 round trips quoted outside the account currency
+(USDJPY on a USD account) derive an effective multiplier from the statement's own profit, so
+P&L matches the broker. MT5 deals don't pair profit with both legs; those pairs need a
+multiplier override (ROADMAP gap). MetaTrader swap credits are dropped because fees can't be
+negative (gap).

@@ -5,7 +5,7 @@ Status key: [ ] not started · [~] in progress · [x] done (merged + tagged)
 - [x] Phase 0 — Foundations (monorepo, CI, Docker, app shell)
 - [x] Phase 1 — Auth, accounts, data model
 - [x] Phase 2 — Trade engine & metrics core
-- [ ] Phase 3 — Trade import & broker sync
+- [x] Phase 3 — Trade import & broker sync
 - [ ] Phase 4 — Dashboard
 - [ ] Phase 5 — Trade log & trade detail
 - [ ] Phase 6 — Daily journal
@@ -32,4 +32,14 @@ Status key: [ ] not started · [~] in progress · [x] done (merged + tagged)
 - **MAE/MFE** are computed from price bars by core, but no market-data source exists yet
   (Phase 10). Seed values are synthetic.
 - **Indian charges** cover NSE/BSE equity, F&O; currency and commodity segments are not modelled.
-- **Rebuild** runs synchronously inside the request; large accounts will move to a job (Phase 3).
+- **Rebuild** after manual edits runs inside the request (imports and syncs already run as jobs).
+- **Broker file layouts** come from representative exports, not real user files. Importers match
+  headers by alias and need validating with real Zerodha/Upstox/Angel/Dhan/MT/NinjaTrader/
+  Tradovate/IBKR/thinkorswim exports; Generic mapping is the fallback.
+- **Not yet supported:** Fyers, Groww, ICICI Direct, Webull and cTrader importers; MT5 HTML
+  reports (export XLSX instead); multi-sheet workbooks (first sheet only).
+- **API sync** exists for Zerodha and Upstox only. It is tested against recorded API shapes with a
+  stubbed fetch, not live accounts (needs registered developer apps). Dhan, Angel SmartAPI and
+  Fyers connectors are not built.
+- **MetaTrader:** MT5 pairs quoted outside the account currency need a multiplier override; swap
+  credits are dropped.
