@@ -7,37 +7,46 @@
  * TradeJournal design tokens. Components use the semantic names below
  * (bg-surface, text-muted, text-profit ...), never raw palette values, so the
  * light and dark themes stay in sync.
+ *
+ * Dark is the default: a true-black OLED canvas (pixels off) with near-black
+ * raised surfaces and an electric violet accent. Light mirrors it on lavender-white.
  */
 :root {
-  --background: oklch(0.985 0.003 250);
+  --background: oklch(0.985 0.006 300);
   --surface: oklch(1 0 0);
-  --surface-raised: oklch(0.97 0.005 250);
-  --foreground: oklch(0.22 0.02 260);
-  --muted: oklch(0.52 0.02 260);
-  --border: oklch(0.91 0.008 250);
-  --accent: oklch(0.55 0.15 195);
+  --surface-raised: oklch(0.965 0.012 300);
+  --foreground: oklch(0.2 0.03 295);
+  --muted: oklch(0.5 0.03 295);
+  --border: oklch(0.9 0.018 300);
+  --accent: oklch(0.53 0.24 293);
+  --accent-strong: oklch(0.46 0.24 293);
   --accent-foreground: oklch(0.99 0 0);
-  --accent-soft: oklch(0.94 0.04 195);
+  --accent-soft: oklch(0.94 0.045 300);
+  --glow: oklch(0.6 0.24 300 / 0.18);
   --profit: oklch(0.58 0.15 155);
-  --loss: oklch(0.58 0.2 25);
-  --warning: oklch(0.75 0.15 75);
-  --ring: oklch(0.55 0.15 195 / 0.5);
+  --loss: oklch(0.58 0.21 20);
+  --warning: oklch(0.72 0.15 75);
+  --ring: oklch(0.53 0.24 293 / 0.45);
+  --overlay: oklch(0.2 0.03 295 / 0.35);
 }
 
 .dark {
-  --background: oklch(0.16 0.015 260);
-  --surface: oklch(0.2 0.018 260);
-  --surface-raised: oklch(0.24 0.02 260);
-  --foreground: oklch(0.95 0.005 250);
-  --muted: oklch(0.7 0.015 255);
-  --border: oklch(0.3 0.02 260);
-  --accent: oklch(0.72 0.13 195);
-  --accent-foreground: oklch(0.18 0.02 260);
-  --accent-soft: oklch(0.3 0.05 195);
-  --profit: oklch(0.74 0.15 155);
-  --loss: oklch(0.7 0.18 25);
-  --warning: oklch(0.8 0.14 75);
-  --ring: oklch(0.72 0.13 195 / 0.5);
+  --background: oklch(0 0 0);
+  --surface: oklch(0.13 0.012 300);
+  --surface-raised: oklch(0.18 0.02 300);
+  --foreground: oklch(0.96 0.008 300);
+  --muted: oklch(0.68 0.025 300);
+  --border: oklch(0.24 0.03 300);
+  --accent: oklch(0.7 0.2 300);
+  --accent-strong: oklch(0.78 0.17 300);
+  --accent-foreground: oklch(0.12 0.03 300);
+  --accent-soft: oklch(0.24 0.08 300);
+  --glow: oklch(0.62 0.25 300 / 0.28);
+  --profit: oklch(0.78 0.17 155);
+  --loss: oklch(0.7 0.2 20);
+  --warning: oklch(0.82 0.15 80);
+  --ring: oklch(0.7 0.2 300 / 0.55);
+  --overlay: oklch(0 0 0 / 0.7);
 }
 
 @theme inline {
@@ -48,15 +57,70 @@
   --color-muted: var(--muted);
   --color-border: var(--border);
   --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent-soft: var(--accent-soft);
+  --color-glow: var(--glow);
   --color-profit: var(--profit);
   --color-loss: var(--loss);
   --color-warning: var(--warning);
   --color-ring: var(--ring);
+  --color-overlay: var(--overlay);
   --font-sans:
-    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', Consolas, monospace;
+    var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, 'SF Mono', 'Cascadia Code', Consolas, monospace;
+
+  --ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-enter: enter 0.45s var(--ease-fluid) both;
+  --animate-fade: fade 0.25s ease-out both;
+  --animate-pop: pop 0.3s var(--ease-fluid) both;
+  --animate-slide-in: slide-in 0.35s var(--ease-fluid) both;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-float: float 9s ease-in-out infinite;
+
+  @keyframes enter {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: translateY(6px) scale(0.97);
+    }
+  }
+  @keyframes slide-in {
+    from {
+      transform: translateX(-100%);
+    }
+  }
+  @keyframes shimmer {
+    from {
+      background-position: 200% 0;
+    }
+    to {
+      background-position: -200% 0;
+    }
+  }
+  @keyframes float {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    50% {
+      transform: translate3d(2%, -3%, 0) scale(1.06);
+    }
+  }
 }
 
 html,
@@ -70,7 +134,57 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Smooth colour changes everywhere (theme switch, hover) without animating layout. */
+*,
+*::before,
+*::after {
+  transition-property: color, background-color, border-color, box-shadow, opacity;
+  transition-duration: 160ms;
+  transition-timing-function: ease-out;
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--foreground);
+}
+
+/* Thin, theme-aware scrollbars. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
 /* Tabular figures everywhere numbers line up (P&L tables, KPIs). */
 .tabular {
   font-variant-numeric: tabular-nums;
+}
+
+/* Staggered children: each direct child enters a beat after the previous one. */
+.stagger > * {
+  animation: var(--animate-enter);
+}
+.stagger > *:nth-child(2) {
+  animation-delay: 40ms;
+}
+.stagger > *:nth-child(3) {
+  animation-delay: 80ms;
+}
+.stagger > *:nth-child(4) {
+  animation-delay: 120ms;
+}
+.stagger > *:nth-child(5) {
+  animation-delay: 160ms;
+}
+.stagger > *:nth-child(n + 6) {
+  animation-delay: 200ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

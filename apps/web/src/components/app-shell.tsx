@@ -1,20 +1,27 @@
 'use client';
 
+import type { Me } from '@tradejournal/shared';
 import { Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { ApiStatus } from '@/components/api-status';
 import { Logo } from '@/components/logo';
 import { Sidebar, SidebarNav } from '@/components/sidebar';
+import { ThemeSync } from '@/components/theme-sync';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
+import { UserMenu } from '@/components/user-menu';
+import { useMe } from '@/lib/queries';
 import { useLocalFlag } from '@/lib/use-local-flag';
 
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
+  // Seed the client cache with the server-fetched user: no loading flash.
+  useMe(me);
   const [collapsed, setCollapsed] = useLocalFlag('tj-sidebar-collapsed');
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   return (
     <div className="flex min-h-dvh">
+      <ThemeSync />
       <Sidebar collapsed={collapsed} />
 
       {drawerOpen && (
@@ -26,15 +33,15 @@ export function AppShell({ children }: { children: ReactNode }) {
         >
           <button
             type="button"
-            className="absolute inset-0 bg-black/40"
+            className="animate-fade absolute inset-0 bg-overlay backdrop-blur-sm"
             aria-label="Close navigation"
             onClick={() => setDrawerOpen(false)}
           />
           <div
             data-testid="mobile-drawer"
-            className="absolute inset-y-0 left-0 w-64 overflow-y-auto border-r border-border bg-surface"
+            className="animate-slide-in absolute inset-y-0 left-0 w-72 overflow-y-auto border-r border-border bg-background"
           >
-            <div className="flex h-14 items-center justify-between border-b border-border px-4">
+            <div className="flex h-16 items-center justify-between px-4">
               <Logo />
               <Button
                 variant="ghost"
@@ -50,10 +57,15 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="relative flex min-w-0 flex-1 flex-col">
+        {/* Faint violet aurora at the top of the canvas; OLED black everywhere else. */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(60%_100%_at_50%_0%,var(--glow),transparent)] opacity-60"
+        />
         <header
           data-testid="topbar"
-          className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border bg-surface/90 px-4 backdrop-blur"
+          className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-border/60 bg-background/70 px-4 backdrop-blur-xl md:px-6"
         >
           <Button
             variant="ghost"
@@ -82,12 +94,13 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="md:hidden">
             <Logo />
           </div>
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex items-center gap-2 sm:gap-3">
             <ApiStatus />
             <ThemeToggle />
+            <UserMenu />
           </div>
         </header>
-        <main className="flex-1 px-4 py-6 md:px-8">{children}</main>
+        <main className="relative flex-1 px-4 py-8 md:px-8">{children}</main>
       </div>
     </div>
   );
