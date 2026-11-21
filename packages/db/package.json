@@ -19,7 +19,9 @@
     "typecheck": "prisma generate && tsc -p tsconfig.json --noEmit",
     "migrate:dev": "prisma migrate dev",
     "migrate:deploy": "prisma migrate deploy",
-    "studio": "prisma studio"
+    "studio": "prisma studio",
+    "migrate:verify": "node scripts/verify-migrations.mjs",
+    "migrate:status": "prisma migrate status"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
@@ -28,6 +30,7 @@
   "devDependencies": {
     "@tradejournal/config": "workspace:*",
     "@types/node": "26.6.6",
-    "prisma": "7.10.1"
+    "prisma": "7.10.1",
+    "pg": "8.23.1"
   }
 }

@@ -15,10 +15,13 @@
   },
   "dependencies": {
     "@fastify/cors": "11.4.3",
+    "@tradejournal/core": "workspace:*",
     "@tradejournal/db": "workspace:*",
     "@tradejournal/shared": "workspace:*",
+    "better-auth": "1.7.20",
     "fastify": "5.12.8",
     "ioredis": "5.11.1",
+    "nodemailer": "10.5.0",
     "pino": "10.4.0"
   },
   "devDependencies": {
