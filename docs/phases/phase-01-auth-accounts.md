@@ -66,12 +66,23 @@ SpaceMember, SpaceComment, Course, Lesson, AuditLog. Every user-owned row carrie
 
 ## Acceptance criteria
 
-- [ ] Sign-up / login / logout / password reset work (integration + e2e)
-- [ ] OAuth providers configurable; redirect to provider verified in tests
-- [ ] User settings (timezone, currency, P&L method, theme) persist and validate
-- [ ] Multi-account CRUD incl. archive/unarchive
-- [ ] User isolation tests pass (user A cannot read/modify user B's data)
-- [ ] Archiving an account hides its data from dashboard queries but retains it
-- [ ] Full Prisma schema + reversible migration, verified on a fresh DB
-- [ ] Seed produces a demo user with realistic sample trades
-- [ ] Lint, typecheck, unit, integration and e2e green locally and in CI
+- [x] Sign-up / login / logout / password reset work (integration + e2e)
+- [x] OAuth providers configurable; redirect to provider verified in tests
+- [x] User settings (timezone, currency, P&L method, theme) persist and validate
+- [x] Multi-account CRUD incl. archive/unarchive
+- [x] User isolation tests pass (user A cannot read/modify user B's data)
+- [x] Archiving an account hides its data from dashboard queries but retains it
+- [x] Full Prisma schema + reversible migration, verified on a fresh DB
+- [x] Seed produces a demo user with realistic sample trades
+- [x] Lint, typecheck, unit, integration and e2e green locally and in CI
+
+## Outcome
+
+All acceptance criteria verified on 2026-11-21. Local (Windows, Docker): format, lint and
+typecheck clean; 70 unit tests (core 100% coverage); 36 API integration tests against
+Postgres (auth flows, password reset, OAuth redirect, settings, accounts CRUD, user
+isolation, archive retention, seed); `migrate:verify` up → down → up OK; 19 Playwright
+tests on desktop + mobile (3 viewport-specific skips), including the full sign-up →
+account → settings → archive → logout → login journey. Password-reset email confirmed
+delivered through Mailpit over SMTP. CI run 44893708944 green on all three jobs.
+OAuth was verified only up to the provider redirect (no live credentials); see ROADMAP gaps.
