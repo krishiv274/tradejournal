@@ -69,7 +69,7 @@ describe('user isolation', () => {
     expect(aliceSummary).toMatchObject({ tradeCount: 1 });
   });
 
-  it('ignores a smuggled userId when creating an account', async () => {
+  it('rejects a smuggled userId when creating an account', async () => {
     const res = await as(h.app, bob).post('/api/accounts', { name: 'x', userId: alice.id });
     expect(res.statusCode).toBe(400);
   });
