@@ -1,7 +1,12 @@
 import cors from '@fastify/cors';
+import type { PrismaClient } from '@tradejournal/db';
 import type { HealthResponse } from '@tradejournal/shared';
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
+import type { Auth } from './auth.js';
 import { reportError, type ErrorReporter } from './errors.js';
+import { HttpError } from './http.js';
+import { authRoutes } from './routes/auth.js';
+import { protectedRoutes } from './routes/protected.js';
 
 /** A dependency probe resolves true when healthy. It must never hang forever. */
 export type HealthProbe = () => Promise<boolean>;
@@ -13,6 +18,17 @@ export interface AppDeps {
   logger?: FastifyServerOptions['logger'];
   errorReporter?: ErrorReporter;
   probeTimeoutMs?: number;
+  /** Database + auth. Omitted in unit tests that only exercise /health. */
+  services?: AppServices;
+}
+
+export interface AppServices {
+  prisma: PrismaClient;
+  auth: Auth;
+  /** Public web origin (Better Auth baseURL). */
+  appUrl: string;
+  trustedOrigins: string[];
+  oauthProviders: string[];
 }
 
 async function runProbe(probe: HealthProbe, timeoutMs: number): Promise<'up' | 'down'> {
@@ -44,8 +60,10 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       request.log.error({ err: error }, 'unhandled error');
       reportError(deps.errorReporter, error, { url: request.url, method: request.method });
     }
+    const issues = error instanceof HttpError ? error.issues : undefined;
     void reply.status(statusCode).send({
       error: statusCode >= 500 ? 'Internal Server Error' : (error as Error).message,
+      ...(issues ? { issues } : {}),
     });
   });
 
@@ -64,6 +82,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       checks: { database, redis },
     };
   });
+
+  if (deps.services) {
+    const { auth, prisma, appUrl, trustedOrigins, oauthProviders } = deps.services;
+    await app.register(authRoutes, { auth, appUrl, oauthProviders });
+    await app.register(protectedRoutes, { auth, prisma, trustedOrigins });
+  }
 
   return app;
 }
