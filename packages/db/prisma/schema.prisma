@@ -62,6 +62,13 @@ enum ExecutionSide {
   SELL
 }
 
+/// Where an execution came from.
+enum ExecutionSource {
+  IMPORT
+  MANUAL
+  SYNC
+}
+
 enum ImportStatus {
   PENDING
   RUNNING
@@ -235,28 +242,29 @@ model Account {
 
 /// A raw fill as reported by the broker. Trades are aggregated from executions (Phase 2).
 model Execution {
-  id          String        @id @default(cuid())
+  id          String          @id @default(cuid())
   userId      String
-  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   accountId   String
-  account     Account       @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  account     Account         @relation(fields: [accountId], references: [id], onDelete: Cascade)
   importJobId String?
-  importJob   ImportJob?    @relation(fields: [importJobId], references: [id], onDelete: SetNull)
+  importJob   ImportJob?      @relation(fields: [importJobId], references: [id], onDelete: SetNull)
+  source      ExecutionSource @default(IMPORT)
   symbol      String
-  assetClass  AssetClass    @default(EQUITY)
+  assetClass  AssetClass      @default(EQUITY)
   side        ExecutionSide
-  quantity    Decimal       @db.Decimal(28, 10)
-  price       Decimal       @db.Decimal(28, 10)
-  fees        Decimal       @default(0) @db.Decimal(28, 10)
+  quantity    Decimal         @db.Decimal(28, 10)
+  price       Decimal         @db.Decimal(28, 10)
+  fees        Decimal         @default(0) @db.Decimal(28, 10)
   executedAt  DateTime
   /// Contract multiplier / lot size, carried onto the trade it builds.
-  multiplier  Decimal       @default(1) @db.Decimal(28, 10)
+  multiplier  Decimal         @default(1) @db.Decimal(28, 10)
   /// Legs of one multi-leg order (spread, straddle …) share this id.
   legGroup    String?
   /// Broker-side id, used to deduplicate re-imports.
   externalId  String?
   raw         Json?
-  createdAt   DateTime      @default(now())
+  createdAt   DateTime        @default(now())
   fills       TradeFill[]
 
   @@unique([accountId, externalId])
@@ -553,38 +561,58 @@ model ReportPreset {
 // ─────────────────────────────────────────────────────────────── Import & broker sync
 
 model ImportJob {
-  id         String       @id @default(cuid())
-  userId     String
-  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  accountId  String
-  account    Account      @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  source     String
-  fileName   String?
-  status     ImportStatus @default(PENDING)
-  stats      Json?
-  error      String?
-  createdAt  DateTime     @default(now())
-  finishedAt DateTime?
-  executions Execution[]
+  id             String       @id @default(cuid())
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId      String
+  account        Account      @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  /// Importer id (zerodha, mt5, generic …) or "sync:<broker>" for API syncs.
+  source         String
+  fileName       String?
+  status         ImportStatus @default(PENDING)
+  /// Generic column mapping and parse options used, for re-running and auditing.
+  mapping        Json?
+  options        Json?
+  rowCount       Int          @default(0)
+  importedCount  Int          @default(0)
+  duplicateCount Int          @default(0)
+  skippedCount   Int          @default(0)
+  errorCount     Int          @default(0)
+  /// Row-level error report: [{ line, message, raw }].
+  errors         Json?
+  stats          Json?
+  /// Fatal failure (unreadable file, worker crash); row problems go in errors.
+  error          String?
+  createdAt      DateTime     @default(now())
+  finishedAt     DateTime?
+  executions     Execution[]
 
   @@index([userId, createdAt])
+  @@index([accountId, createdAt])
   @@map("import_jobs")
 }
 
 model BrokerConnection {
-  id             String           @id @default(cuid())
-  userId         String
-  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  accountId      String
-  account        Account          @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  broker         String
-  status         ConnectionStatus @default(ACTIVE)
+  id                String           @id @default(cuid())
+  userId            String
+  user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId         String
+  account           Account          @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  broker            String
+  status            ConnectionStatus @default(ACTIVE)
   /// AES-GCM encrypted credentials/tokens (Phase 3). Never stored in plaintext.
-  credentialsEnc String?
-  lastSyncAt     DateTime?
-  createdAt      DateTime         @default(now())
-  updatedAt      DateTime         @updatedAt
+  credentialsEnc    String?
+  /// Broker-side user/account id, shown in the UI.
+  externalAccountId String?
+  tokenExpiresAt    DateTime?
+  syncEnabled       Boolean          @default(true)
+  lastSyncAt        DateTime?
+  /// Last sync failure, surfaced in the UI until a sync succeeds.
+  lastError         String?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
 
+  @@unique([accountId, broker])
   @@index([userId])
   @@map("broker_connections")
 }
