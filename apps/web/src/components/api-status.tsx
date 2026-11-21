@@ -6,7 +6,8 @@ import { cn } from '@/lib/utils';
 
 type Status = 'checking' | 'ok' | 'degraded' | 'offline';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
+// Same-origin: proxied to the API's /health by next.config rewrites.
+const HEALTH_URL = '/api/health';
 const POLL_MS = 30_000;
 
 const STYLE: Record<Status, { dot: string; label: string }> = {
@@ -23,7 +24,7 @@ export function ApiStatus() {
     let cancelled = false;
     async function check() {
       try {
-        const res = await fetch(`${API_URL}/health`, { cache: 'no-store' });
+        const res = await fetch(HEALTH_URL, { cache: 'no-store' });
         const body = healthResponseSchema.parse(await res.json());
         if (!cancelled) setStatus(body.status);
       } catch {

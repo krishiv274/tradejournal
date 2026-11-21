@@ -25,6 +25,8 @@ export interface NavItem {
   icon: NavIcon;
   phase: number;
   description: string;
+  /** Has its own route (not the generic "coming in Phase N" placeholder). */
+  dedicatedRoute?: true;
 }
 
 export interface NavGroup {
@@ -42,6 +44,7 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: 'dashboard',
         phase: 4,
         description: 'KPIs, P&L calendar and equity curve at a glance.',
+        dedicatedRoute: true,
       },
       {
         slug: 'journal',
@@ -148,12 +151,16 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: 'settings',
         phase: 1,
         description: 'Profile, accounts, currency and time zone.',
+        dedicatedRoute: true,
       },
     ],
   },
 ];
 
 export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
+
+/** Sections still rendered by the generic placeholder page. */
+export const PLACEHOLDER_ITEMS: NavItem[] = NAV_ITEMS.filter((i) => !i.dedicatedRoute);
 
 export function findNavItem(slug: string): NavItem | undefined {
   return NAV_ITEMS.find((i) => i.slug === slug);
