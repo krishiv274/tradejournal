@@ -1,6 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { importJobDetailSchema, importJobSchema, importPreviewSchema } from '@tradejournal/shared';
+import { money } from '@tradejournal/core';
+import {
+  importJobDetailSchema,
+  importJobSchema,
+  importPreviewSchema,
+  tradeSummarySchema,
+} from '@tradejournal/shared';
 import writeXlsxFile from 'write-excel-file/node';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { as, createHarness, signUp, upload, type Harness, type TestUser } from '../test/harness.js';
@@ -109,6 +115,29 @@ describe('file import', () => {
     ]);
     // RELIANCE round trip: gross 247.50 minus estimated charges 10.30 + 15.85.
     expect(trades[0]!.netPnl!.toString()).toBe('221.35');
+  });
+
+  it('Groww order history: dashboard gross P&L equals Σ sell value − Σ buy value', async () => {
+    // A fresh user: the summary spans all of a user's accounts.
+    const carol = await signUp(h.app, 'import-groww');
+    const accountId = await account(carol);
+    const job = importJobSchema.parse((await importFile(carol, accountId, 'groww.csv')).json());
+    expect(job).toMatchObject({
+      source: 'groww',
+      importedCount: 7,
+      skippedCount: 1,
+      errorCount: 1,
+    });
+
+    const summary = tradeSummarySchema.parse(
+      (await as(h.app, carol).get('/api/trades/summary')).json(),
+    );
+    const inr = summary.byCurrency.find((c) => c.currency === 'INR')!;
+    // ASHOKA 27080 − 22800 + KNRCON 67210 − 65230 + IRFC 2070 − 524.02 − 1417.40
+    expect(money(inr.grossPnl).toFixed(2)).toBe('6388.58');
+    expect(money(inr.grossPnl).minus(inr.fees).toFixed(2)).toBe(money(inr.netPnl).toFixed(2));
+    // Delivery (held) and intraday (same-day KNRCON) charges are both in there.
+    expect(money(inr.fees).gt('100')).toBe(true);
   });
 
   it('re-importing the same file creates zero duplicates (Phase 3 AC)', async () => {

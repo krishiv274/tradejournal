@@ -35,25 +35,38 @@ const symbolSchema = z
 
 // ─────────────────────────────────────────────── File import
 
-export const columnMappingSchema = z
+const columnMappingObject = z
   .object({
     date: z.string().min(1),
     time: z.string().optional(),
     symbol: z.string().min(1),
     side: z.string().optional(),
     quantity: z.string().min(1),
-    price: z.string().min(1),
+    /** Per-unit price, or … */
+    price: z.string().min(1).optional(),
+    /** … the order total (price = value ÷ quantity), e.g. Groww's "Value". */
+    value: z.string().min(1).optional(),
+    /** Rows whose status isn't executed/filled/complete are skipped. */
+    status: z.string().optional(),
     fees: z.string().optional(),
     id: z.string().optional(),
     multiplier: z.string().optional(),
     assetClass: z.string().optional(),
   })
   .strict();
+
+export const columnMappingSchema = columnMappingObject.refine((m) => Boolean(m.price || m.value), {
+  message: 'Map a price column or an order value column',
+  path: ['price'],
+});
 export type ColumnMappingInput = z.infer<typeof columnMappingSchema>;
+/** For suggestions, where any field may be missing. */
+export const partialColumnMappingSchema = columnMappingObject.partial();
 
 export const importOptionsSchema = z
   .object({
-    equityProduct: z.enum(['INTRADAY', 'DELIVERY']).optional(),
+    /** AUTO (default): same-day round trips intraday, held positions delivery. */
+    equityProduct: z.enum(['AUTO', 'INTRADAY', 'DELIVERY']).optional(),
     order: z.enum(['DMY', 'MDY']).optional(),
     /** Override the account time zone for this file (e.g. MT server time). */
     timeZone: z.string().optional(),
@@ -90,7 +103,7 @@ export const importPreviewSchema = z.object({
   importer: z.string(),
   header: z.array(z.string()),
   sample: z.array(z.array(z.string())),
-  suggestedMapping: columnMappingSchema.partial(),
+  suggestedMapping: partialColumnMappingSchema,
   rowCount: z.number().int(),
   parsedCount: z.number().int(),
   skipped: z.number().int(),

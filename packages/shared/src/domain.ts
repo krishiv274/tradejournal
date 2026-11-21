@@ -190,6 +190,10 @@ export const tradeSummarySchema = z.object({
       currency: z.string(),
       tradeCount: z.number().int().nonnegative(),
       netPnl: z.string(),
+      /** Before charges: what most broker P&L reports show. */
+      grossPnl: z.string(),
+      /** Charges (fees, taxes) included in the difference. */
+      fees: z.string(),
     }),
   ),
 });

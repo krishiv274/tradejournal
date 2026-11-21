@@ -229,3 +229,26 @@ core charges engine (ADR-020). Equity defaults to intraday unless the user ticks
 P&L matches the broker. MT5 deals don't pair profit with both legs; those pairs need a
 multiplier override (ROADMAP gap). MetaTrader swap credits are dropped because fees can't be
 negative (gap).
+
+## ADR-025 — Order totals, order status and inferred equity product (Phase 3 fix, v0.4.1)
+
+**Context.** A user's Groww "Stocks order history" export has a **Value** column (the order
+total) and no per-unit price. Mapped through Generic CSV as the price, every trade's P&L was
+multiplied by its quantity again (₹29,459 real gross showed as ₹21.19 crore). Generic CSV also
+read the first row as the header, but Groww puts five title rows above the table.
+**Decision.**
+
+- A dedicated **Groww** importer: price = Value ÷ Quantity (rounded to 10 dp), only "Executed"
+  orders are fills, DD-MM-YYYY 12-hour times.
+- **Generic CSV** can map either a per-unit price or a **total value**, and an **order status**
+  column (anything not executed/filled/complete is skipped). It finds its header as the first
+  row holding every mapped column. "Value"-like headers are suggested as totals, and the UI warns
+  when a total-like column is mapped as the price.
+- Without a detector, the header row is the first of the widest rows (titles are narrower).
+- **Equity product for Indian charges** defaults to AUTO: a symbol bought and sold back to flat
+  on the same local day is intraday, anything held is delivery. Charges are computed after the
+  whole file is read. An explicit INTRADAY/DELIVERY choice still applies to every fill.
+- The dashboard shows gross P&L and charges under net P&L, because broker P&L reports are
+  usually gross.
+  **Caveat.** When Value ÷ Quantity doesn't terminate, the 10 dp price can leave sub-paisa
+  residue in P&L (invisible after display rounding).

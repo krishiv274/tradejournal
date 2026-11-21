@@ -48,6 +48,38 @@ test.describe('import', () => {
     await expect(page.getByTestId('executions-table').locator('tbody tr')).toHaveCount(6);
   });
 
+  test('Groww order history: recognised, priced from Value, dashboard shows gross and net', async ({
+    page,
+  }) => {
+    await createAccount(page, { name: 'Groww', currency: 'INR', timezone: 'Asia/Kolkata' });
+    await page.goto('/import');
+    await page.getByTestId('file-input').setInputFiles(fixture('groww.csv'));
+    await expect(page.getByTestId('detection')).toContainText('Recognised: Groww');
+    // ASHOKA: Value 22800 for 200 shares → ₹114 a share, not ₹22,800.
+    await expect(page.getByTestId('preview-table')).toContainText('114');
+    await page.getByTestId('start-import').click();
+    await expect(page.getByTestId('stat-Imported')).toHaveText('7');
+    await expect(page.getByTestId('stat-Skipped')).toHaveText('1');
+
+    await page.goto('/dashboard');
+    await expect(page.getByTestId('stat-detail').first()).toContainText('Gross +₹6,388.58');
+  });
+
+  test('warns when an order total is mapped as the price', async ({ page }) => {
+    await createAccount(page, { name: 'Generic', currency: 'INR', timezone: 'Asia/Kolkata' });
+    await page.goto('/import');
+    await page.getByTestId('importer-select').selectOption('generic');
+    await page.getByTestId('file-input').setInputFiles(fixture('groww.csv'));
+    const form = page.getByTestId('mapping-form');
+    // Suggested as a total, not a price.
+    await expect(form.getByLabel('Total value (qty × price)')).toHaveValue('Value');
+    await form.getByLabel('Price (per unit)').selectOption('Value');
+    await expect(page.getByTestId('total-as-price')).toBeVisible();
+    await page.getByTestId('total-as-price').getByRole('button', { name: 'Total value' }).click();
+    await expect(page.getByTestId('total-as-price')).toBeHidden();
+    await expect(form.getByLabel('Price (per unit)')).toHaveValue('');
+  });
+
   test('maps columns for an unknown format', async ({ page }) => {
     await createAccount(page, { name: 'Crypto', currency: 'USD', timezone: 'UTC' });
     await page.goto('/import');

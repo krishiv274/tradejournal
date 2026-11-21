@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { money } from '../money.js';
 import { zonedTimeToUtc, zoneOffsetMs } from '../time.js';
@@ -13,6 +15,7 @@ import {
   importSheet,
   IMPORTERS,
   indianFillFromApi,
+  indianSegment,
 } from './index.js';
 import {
   parseDateTime,
@@ -233,9 +236,11 @@ describe('instrument helpers', () => {
     expect(indianInstrument('NIFTY26NOV24500CE').assetClass).toBe('OPTION');
     expect(indianInstrument('BANKNIFTY', 'FUTIDX').assetClass).toBe('FUTURE');
     expect(indianInstrument('X', 'NFO-OPT').assetClass).toBe('OPTION');
-    const eq = indianInstrument('SBIN');
-    expect(eq.segment({ timeZone: 'UTC' })).toBe('EQUITY_INTRADAY');
-    expect(eq.segment({ timeZone: 'UTC', equityProduct: 'DELIVERY' })).toBe('EQUITY_DELIVERY');
+    expect(indianInstrument('SBIN').kind).toBe('EQUITY');
+    expect(indianSegment('EQUITY', 'INTRADAY')).toBe('EQUITY_INTRADAY');
+    expect(indianSegment('EQUITY', 'DELIVERY')).toBe('EQUITY_DELIVERY');
+    expect(indianSegment('FUTURES', 'DELIVERY')).toBe('FUTURES');
+    expect(indianSegment('OPTIONS', 'INTRADAY')).toBe('OPTIONS');
   });
 
   it('resolves futures roots and point values', () => {
@@ -546,5 +551,170 @@ describe('indianFillFromApi', () => {
     expect(() => indianFillFromApi('zerodha', { ...base, quantity: '0', product: 'MIS' })).toThrow(
       /positive/,
     );
+  });
+});
+
+describe('generic importer: totals and order status', () => {
+  const sheet = [
+    ['When', 'Sym', 'Type', 'Qty', 'Value', 'Status'],
+    ['16-03-2026 09:06 AM', 'ASHOKA', 'BUY', '200', '22800', 'Executed'],
+    ['16-03-2026 09:07 AM', 'ASHOKA', 'BUY', '50', '5700', 'Cancelled'],
+    ['15-04-2026 10:47 AM', 'ASHOKA', 'SELL', '200', '27080', 'Executed'],
+  ];
+
+  it('derives price from an order total and skips orders that did not execute', () => {
+    const r = genericImporter({
+      date: 'When',
+      symbol: 'Sym',
+      side: 'Type',
+      quantity: 'Qty',
+      value: 'Value',
+      status: 'Status',
+    }).parse(sheet, { timeZone: 'Asia/Kolkata' });
+    expect(r.skipped).toBe(1);
+    expect(r.executions.map((e) => [e.side, e.quantity, e.price])).toEqual([
+      ['BUY', '200', '114'],
+      ['SELL', '200', '135.4'],
+    ]);
+  });
+
+  it('requires either a price or a value column', () => {
+    const r = genericImporter({ date: 'When', symbol: 'Sym', quantity: 'Qty' }).parse(sheet, {
+      timeZone: 'UTC',
+    });
+    expect(r.errors[0]!.message).toMatch(/price or value/);
+  });
+
+  it('suggests Value as a total, never as the price', () => {
+    expect(suggestMapping(sheet[0]!)).toMatchObject({ value: 'Value', status: 'Status' });
+    expect(suggestMapping(sheet[0]!).price).toBeUndefined();
+  });
+});
+
+describe('Indian charges: equity product inference', () => {
+  const opts = { timeZone: 'Asia/Kolkata' };
+  const groww = (rows: string[][]) =>
+    importSheet(
+      [
+        [
+          'Stock name',
+          'Symbol',
+          'ISIN',
+          'Type',
+          'Quantity',
+          'Value',
+          'Exchange',
+          'Exchange Order Id',
+          'Execution date and time',
+          'Order status',
+        ],
+        ...rows.map((r, i) => [
+          'X LTD',
+          r[0]!,
+          'INE000000000',
+          r[1]!,
+          r[2]!,
+          r[3]!,
+          'NSE',
+          `o${i}`,
+          r[4]!,
+          'Executed',
+        ]),
+      ],
+      { importer: 'groww' },
+      opts,
+    ).executions;
+
+  it('same-day round trip = intraday; held overnight = delivery', () => {
+    const [ib, is, db] = groww([
+      ['ABC', 'BUY', '100', '10000', '20-11-2026 09:30 AM'],
+      ['ABC', 'SELL', '100', '10100', '20-11-2026 02:30 PM'],
+      ['XYZ', 'BUY', '100', '10000', '20-11-2026 09:30 AM'],
+    ]);
+    // Intraday buy ₹10,000: brokerage 3.00 + exch 0.30 + SEBI 0.01 + stamp 0.30 + GST 0.60.
+    // Intraday sell ₹10,100: brokerage 3.03 + STT 2.53 + exch 0.30 + SEBI 0.01 + GST 0.60.
+    expect([ib!.fees, is!.fees]).toEqual(['4.21', '6.47']);
+    // Delivery buy: STT 10.00 + exch 0.30 + SEBI 0.01 + stamp 1.50 + GST 0.06.
+    expect(db!.fees).toBe('11.87');
+  });
+
+  it('an explicit product overrides inference', () => {
+    const fills = importSheet(
+      [
+        [
+          'Stock name',
+          'Symbol',
+          'ISIN',
+          'Type',
+          'Quantity',
+          'Value',
+          'Exchange',
+          'Exchange Order Id',
+          'Execution date and time',
+          'Order status',
+        ],
+        ['X', 'XYZ', 'I', 'BUY', '100', '10000', 'NSE', 'o1', '20-11-2026 09:30 AM', 'Executed'],
+      ],
+      { importer: 'groww' },
+      { ...opts, equityProduct: 'INTRADAY' },
+    ).executions;
+    expect(fills[0]!.fees).toBe('4.21');
+  });
+});
+
+describe('header rows under report titles', () => {
+  const titled = [
+    ['Name', 'Sample Trader', '', ''],
+    ['Report for 2026', '', '', ''],
+    ['Date', 'Symbol', 'Side', 'Qty', 'Price'],
+    ['2026-11-20 10:00', 'ABC', 'BUY', '1', '10'],
+    ['2026-11-20 11:00', 'ABC', 'SELL', '1', '11'],
+  ];
+
+  it('without a detector, the first widest row is the header', () => {
+    const t = toTable(titled);
+    expect(t.header).toEqual(['Date', 'Symbol', 'Side', 'Qty', 'Price']);
+    expect(t.rows[0]!.line).toBe(4);
+    expect(suggestMapping(t.header)).toMatchObject({
+      date: 'Date',
+      quantity: 'Qty',
+      price: 'Price',
+    });
+  });
+
+  it('a Generic mapping finds its header below title rows', () => {
+    const r = genericImporter({
+      date: 'Date',
+      symbol: 'Symbol',
+      side: 'Side',
+      quantity: 'Qty',
+      price: 'Price',
+    }).parse(titled, { timeZone: 'UTC' });
+    expect(r.errors).toEqual([]);
+    expect(r.executions).toHaveLength(2);
+  });
+
+  it('the Groww export mapped through Generic gives the same fills as the Groww importer', () => {
+    const groww = parseCsv(
+      readFileSync(fileURLToPath(new URL('./__fixtures__/groww.csv', import.meta.url)), 'utf8'),
+    );
+    const opts = { timeZone: 'Asia/Kolkata' };
+    const viaGeneric = genericImporter({
+      date: 'Execution date and time',
+      symbol: 'Symbol',
+      side: 'Type',
+      quantity: 'Quantity',
+      value: 'Value',
+      status: 'Order status',
+      id: 'Exchange Order Id',
+    }).parse(groww, opts);
+    const viaGroww = importSheet(groww, { importer: 'groww' }, opts);
+    const strip = (e: { price: string; quantity: string; side: string; symbol: string }) => [
+      e.symbol,
+      e.side,
+      e.quantity,
+      e.price,
+    ];
+    expect(viaGeneric.executions.map(strip)).toEqual(viaGroww.executions.map(strip));
   });
 });

@@ -8,7 +8,8 @@ import {
   parseSide,
   ValueError,
 } from './parse.js';
-import { columnIndex, toTable } from './table.js';
+import { columnIndex, normalizeHeader, toTable } from './table.js';
+import { priceFromValue } from './brokers/india.js';
 
 /** Which source column feeds each field. Values are header names from the file. */
 export interface ColumnMapping {
@@ -19,7 +20,12 @@ export interface ColumnMapping {
   /** Omit when quantity is signed (+ buy / − sell). */
   side?: string | undefined;
   quantity: string;
-  price: string;
+  /** Price per unit. Map either this or `value`. */
+  price?: string | undefined;
+  /** Order total (quantity × price), when the export has no per-unit price (Groww). */
+  value?: string | undefined;
+  /** Order status; rows that didn't execute (cancelled, rejected …) are skipped. */
+  status?: string | undefined;
   fees?: string | undefined;
   /** Broker fill id, used as the dedupe key when present. */
   id?: string | undefined;
@@ -34,6 +40,8 @@ export const MAPPING_FIELDS = [
   'side',
   'quantity',
   'price',
+  'value',
+  'status',
   'fees',
   'id',
   'multiplier',
@@ -100,6 +108,9 @@ const ALIASES: Record<keyof ColumnMapping, readonly string[]> = {
     'tradeprice',
     'rate',
   ],
+  // 'amount' is the quote total in exchange exports, so it maps to value, never quantity.
+  value: ['value', 'trade value', 'order value', 'amount', 'total', 'net amount', 'turnover'],
+  status: ['order status', 'status', 'state'],
   fees: ['fees', 'commission', 'comm', 'comm/fee', 'charges', 'brokerage', 'fee'],
   id: [
     'trade id',
@@ -154,16 +165,34 @@ const ASSET_CLASSES: Record<string, AssetClassCode> = {
   index: 'INDEX',
 };
 
+/** Statuses that mean the row is a real fill; any other non-empty status is skipped. */
+const EXECUTED = new Set([
+  'executed',
+  'filled',
+  'complete',
+  'completed',
+  'traded',
+  'done',
+  'success',
+  'successful',
+  'ok',
+]);
+
 /** The Generic CSV importer: any file, driven by a user-confirmed column mapping. */
 export function genericImporter(mapping: ColumnMapping): BrokerImporter {
-  const requiredKeys = ['date', 'symbol', 'quantity', 'price'] as const;
+  const requiredKeys = ['date', 'symbol', 'quantity'] as const;
   return {
     id: 'generic',
     label: 'Generic CSV',
     hint: 'Any CSV or Excel sheet with one row per fill: you map the columns.',
     matches: () => false, // never auto-detected; chosen with a mapping
     parse(sheet, opts) {
-      const table = toTable(sheet);
+      // The header is the first row holding every mapped column: exports often put
+      // title rows above it (Groww has five).
+      const mapped = [mapping.date, mapping.symbol, mapping.quantity, mapping.price, mapping.value]
+        .filter((name): name is string => Boolean(name))
+        .map(normalizeHeader);
+      const table = toTable(sheet, (h) => mapped.every((name) => h.includes(name)));
       const index = (name?: string) => (name ? columnIndex(table.header, [name]) : -1);
       const cols = {
         date: index(mapping.date),
@@ -172,12 +201,15 @@ export function genericImporter(mapping: ColumnMapping): BrokerImporter {
         side: index(mapping.side),
         quantity: index(mapping.quantity),
         price: index(mapping.price),
+        value: index(mapping.value),
+        status: index(mapping.status),
         fees: index(mapping.fees),
         id: index(mapping.id),
         multiplier: index(mapping.multiplier),
         assetClass: index(mapping.assetClass),
       };
-      const missing = requiredKeys.filter((k) => cols[k] < 0);
+      const missing: string[] = requiredKeys.filter((k) => cols[k] < 0);
+      if (cols.price < 0 && cols.value < 0) missing.push('price or value');
       if (missing.length) {
         return fileError(
           'generic',
@@ -193,6 +225,8 @@ export function genericImporter(mapping: ColumnMapping): BrokerImporter {
           return i === undefined || i < 0 ? '' : (cells[i] ?? '');
         },
         ({ get }) => {
+          const status = get('status').trim().toLowerCase();
+          if (status && !EXECUTED.has(status)) return null;
           const qty = parseDecimal(get('quantity'), 'quantity');
           const signed = qty.startsWith('-');
           const side = get('side') ? parseSide(get('side')) : signed ? 'SELL' : 'BUY';
@@ -206,7 +240,11 @@ export function genericImporter(mapping: ColumnMapping): BrokerImporter {
             symbol: get('symbol').toUpperCase(),
             side,
             quantity,
-            price: parsePrice(get('price')),
+            // Prefer a per-unit price; otherwise derive it from the order total.
+            price:
+              cols.price >= 0
+                ? parsePrice(get('price'))
+                : priceFromValue(parsePrice(get('value')), quantity),
             fees,
             executedAt: parseDateTime(get('date'), opts, get('time')),
             multiplier: get('multiplier') ? parsePositive(get('multiplier'), 'multiplier') : '1',

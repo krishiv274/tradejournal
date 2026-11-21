@@ -4,6 +4,21 @@ All notable changes are recorded here, per phase (Keep a Changelog format).
 
 ## [Unreleased]
 
+## [0.4.1] — 2026-11-22 — Import fixes (Groww, dashboard P&L)
+
+### Added
+
+- Groww "Stocks order history" importer (price = Value ÷ Quantity; executed orders only).
+- Generic CSV: "Total value" and "Order status" mappings; warning when a total is mapped as price.
+- Equity product auto-detection for Indian charges (same-day round trip = intraday, else delivery).
+- Dashboard P&L card shows gross P&L and charges under the net figure.
+
+### Fixed
+
+- Generic CSV read report title rows as the header; it now finds the row with the mapped columns.
+- Previews of unrecognised files picked the first line as the header instead of the table header.
+- Indian tradebook imports estimated every equity fill as intraday, understating delivery charges.
+
 ## [0.4.0-phase03] — 2026-11-22 — Trade import & broker sync
 
 ### Added

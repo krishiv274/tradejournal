@@ -19,7 +19,18 @@ export function normalizeHeader(name: string): string {
 export function toTable(sheet: string[][], isHeader?: (normalized: string[]) => boolean): Table {
   const limit = Math.min(sheet.length, 30);
   let headerIndex = 0;
-  if (isHeader) {
+  if (!isHeader) {
+    // Unknown layout: the header is the first of the widest rows (title lines like
+    // "Name, Sample Trader" above the table have fewer filled cells).
+    const filled = (r: string[]) => r.filter((c) => c.trim() !== '').length;
+    let widest = -1;
+    for (let i = 0; i < limit; i++) {
+      if (filled(sheet[i]!) > widest) {
+        widest = filled(sheet[i]!);
+        headerIndex = i;
+      }
+    }
+  } else {
     for (let i = 0; i < limit; i++) {
       if (isHeader(sheet[i]!.map(normalizeHeader))) {
         headerIndex = i;
