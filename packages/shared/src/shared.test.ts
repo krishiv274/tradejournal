@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { healthResponseSchema, parseApiEnv } from './index.js';
+import { DEV_SERVICE_DEFAULTS, healthResponseSchema, parseApiEnv } from './index.js';
 
 const baseEnv = {
   DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
@@ -22,8 +22,21 @@ describe('parseApiEnv', () => {
     expect(parseApiEnv({ ...baseEnv, SENTRY_DSN: '' }).SENTRY_DSN).toBeUndefined();
   });
 
-  it('fails fast with a readable message when required vars are missing', () => {
-    expect(() => parseApiEnv({})).toThrow(/DATABASE_URL/);
+  it('falls back to docker-compose service URLs outside production', () => {
+    const env = parseApiEnv({});
+    expect(env.DATABASE_URL).toBe(DEV_SERVICE_DEFAULTS.DATABASE_URL);
+    expect(env.REDIS_URL).toBe(DEV_SERVICE_DEFAULTS.REDIS_URL);
+  });
+
+  it('fails fast in production with a readable message when required vars are missing', () => {
+    expect(() => parseApiEnv({ NODE_ENV: 'production' })).toThrow(/DATABASE_URL/);
+    expect(() => parseApiEnv({ NODE_ENV: 'production', ...baseEnv, REDIS_URL: '' })).toThrow(
+      /REDIS_URL/,
+    );
+  });
+
+  it('rejects an invalid port', () => {
+    expect(() => parseApiEnv({ ...baseEnv, API_PORT: '99999' })).toThrow(/API_PORT/);
   });
 });
 
