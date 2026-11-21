@@ -4,6 +4,39 @@ All notable changes are recorded here, per phase (Keep a Changelog format).
 
 ## [Unreleased]
 
+## [0.3.0-phase02] — 2026-11-21 — Trade engine & metrics core
+
+### Added
+
+- `core` trade engine: executions → trades with scale in/out, partial fills, shorts, flips,
+  open positions, fee allocation and FIFO / LIFO / weighted-average costing; multi-leg grouping.
+- Metrics: net/gross P&L, win %, profit factor, avg win/loss, largest win/loss, streaks,
+  expectancy, R, max/avg drawdown (and %), recovery factor, volume, MAE/MFE, hold time,
+  consistency, and the 0–100 **Edge Score**.
+- Series and buckets: equity curve, drawdown series, daily + cumulative P&L (DST-safe, per time
+  zone), hour-of-day, day-of-week, holding time, P&L and R histograms.
+- MAE/MFE from price bars, exit efficiency (potential vs actual), display units (currency, %,
+  R, points, ticks, pips).
+- Indian charges engine (brokerage, STT, exchange, SEBI, GST, stamp duty) for equity intraday,
+  delivery, futures and options; generic per-unit / percent commissions.
+- `trade_fills` table, `openQuantity`, `legGroup`, `firstExecutionId` (reversible migration that
+  preserves existing links).
+- API: `rebuildAccountTrades`, `POST /api/accounts/:id/rebuild`; changing an account's P&L
+  method rebuilds its trades and keeps annotations.
+- Tests: fast-check property tests (Σ trades == cash flow, method independence, exact
+  allocation), DST/time-zone cases, worked examples for every formula, and a check that every
+  METRICS.md citation names a real test. Core coverage 100%.
+
+### Changed
+
+- Seed writes raw executions (scale-ins, partials, flips, option spreads, real Indian charges)
+  and builds trades through the engine.
+- `money()` uses a 40-digit Decimal; fee and WAVG cost splits round to 10 dp with exact remainders.
+
+### Removed
+
+- `executions.tradeId` (replaced by `trade_fills`).
+
 ## [0.2.0-phase01] — 2026-11-21 — Auth, accounts, data model
 
 ### Added

@@ -56,6 +56,15 @@ accounts, executions, trades, tags, strategies, journal, notes, progress, import
 connections, prop firms, backtests, replays, AI, spaces, courses, audit log). Later phases
 extend it. Archived accounts keep their data; analytics start from `analyticsTradeScope`.
 
+## Trade engine (Phase 2)
+
+`packages/core` turns executions into trades (`aggregate.ts`: lifecycle, scale in/out, flips,
+FIFO/LIFO/WAVG) and trades into metrics (`metrics.ts`, `edge-score.ts`, `series.ts`,
+`buckets.ts`, `excursion.ts`, `units.ts`, `charges.ts`). The API persists the engine output
+with `services/trade-builder.ts` (`rebuildAccountTrades`): executions → trades + `trade_fills`,
+updating trades in place by first execution so annotations survive (ADR-018). Every formula is
+in `docs/METRICS.md`, and a test checks each citation there against a real test.
+
 ## API
 
 - `buildApp(deps)` takes its probes, logger and error reporter as dependencies, so tests use
@@ -64,7 +73,7 @@ extend it. Archived accounts keep their data; analytics start from `analyticsTra
 - Errors: 5xx details are hidden from clients and passed to an optional reporter
   (Sentry-ready seam).
 - `/api/me` (GET, PATCH settings) · `/api/accounts` CRUD + `/archive`, `/unarchive` ·
-  `/api/trades/summary` (per-currency net P&L, archive-aware).
+  `/api/trades/summary` (per-currency net P&L, archive-aware) · `POST /api/accounts/:id/rebuild`.
 - `GET /health` → `{ status: ok|degraded, version, uptimeSeconds, timestamp, checks }`.
 
 ## Testing
