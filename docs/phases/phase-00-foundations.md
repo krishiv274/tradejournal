@@ -55,8 +55,15 @@ None (Prisma stub only; full model is Phase 1).
 
 ## Acceptance criteria
 
-- [ ] `pnpm i && docker compose up -d && pnpm dev` starts web (3000) + api (4000)
-- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` green locally
-- [ ] Playwright shell test green
-- [ ] CI workflow green on GitHub
-- [ ] Tag `v0.1.0-phase00`
+- [x] `pnpm i && docker compose up -d && pnpm dev` starts web (3000) + api (4000)
+- [x] `pnpm lint`, `pnpm typecheck`, `pnpm test` green locally
+- [x] Playwright shell test green
+- [x] CI workflow green on GitHub
+- [x] Tag `v0.1.0-phase00`
+
+## Outcome
+
+All acceptance criteria verified on 2026-11-21: local Windows run with Docker
+(`/health` → `ok`, database and redis `up`), lint/typecheck/format clean, 22 unit and
+API tests, 9 Playwright tests (desktop + mobile), and CI run 44879975664 green on all
+three jobs (quality, integration against Postgres + Redis, e2e).

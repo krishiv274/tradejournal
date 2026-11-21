@@ -2,7 +2,7 @@
 
 Status key: [ ] not started · [~] in progress · [x] done (merged + tagged)
 
-- [~] Phase 0 — Foundations (monorepo, CI, Docker, app shell)
+- [x] Phase 0 — Foundations (monorepo, CI, Docker, app shell)
 - [ ] Phase 1 — Auth, accounts, data model
 - [ ] Phase 2 — Trade engine & metrics core
 - [ ] Phase 3 — Trade import & broker sync
