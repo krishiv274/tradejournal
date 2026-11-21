@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { money } from '../money.js';
 import { zonedTimeToUtc, zoneOffsetMs } from '../time.js';
 import { detectDelimiter, parseCsv } from './csv.js';
 import { FUTURES_POINT_VALUE, futuresRoot, pointValue } from './brokers/futures.js';
@@ -6,7 +7,13 @@ import { indianInstrument } from './brokers/india.js';
 import { metaTraderContract } from './brokers/metatrader.js';
 import { genericImporter, suggestMapping } from './generic.js';
 import { defineImporter } from './importer.js';
-import { detectImporter, findImporter, importSheet, IMPORTERS } from './index.js';
+import {
+  detectImporter,
+  findImporter,
+  importSheet,
+  IMPORTERS,
+  indianFillFromApi,
+} from './index.js';
 import {
   parseDateTime,
   parseDecimal,
@@ -491,5 +498,53 @@ describe('mapping suggestions for exchange exports', () => {
       fees: 'Fee',
       id: 'Trade ID',
     });
+  });
+});
+
+describe('indianFillFromApi', () => {
+  const base = {
+    id: 'T1',
+    symbol: 'SBIN',
+    side: 'BUY' as const,
+    quantity: '100',
+    price: '820',
+    executedAt: new Date('2026-11-20T04:00:00Z'),
+    exchange: 'NSE',
+  };
+
+  it('uses the dedupe key shared with tradebook files', () => {
+    const fill = indianFillFromApi('zerodha', { ...base, product: 'MIS' });
+    expect(fill).toMatchObject({
+      externalId: 'zerodha:id:T1',
+      assetClass: 'EQUITY',
+      multiplier: '1',
+      legGroup: null,
+    });
+  });
+
+  it('CNC means delivery charges (STT on the buy), MIS intraday (none)', () => {
+    const delivery = indianFillFromApi('zerodha', { ...base, product: 'CNC' });
+    const intraday = indianFillFromApi('zerodha', { ...base, product: 'MIS' });
+    // Delivery: STT 0.1% of ₹82,000 = ₹82 alone exceeds all intraday buy charges.
+    expect(money(delivery.fees).gt('82')).toBe(true);
+    expect(money(intraday.fees).lt('30')).toBe(true);
+  });
+
+  it('classifies F&O fills from the exchange and BSE fills by exchange', () => {
+    const fut = indianFillFromApi('upstox', {
+      ...base,
+      symbol: 'NIFTY26NOVFUT',
+      exchange: 'NFO',
+      product: 'NRML',
+    });
+    expect(fut.assetClass).toBe('FUTURE');
+    const bse = indianFillFromApi('upstox', { ...base, exchange: 'BSE', product: 'MIS' });
+    expect(bse.symbol).toBe('SBIN');
+  });
+
+  it('rejects a zero quantity from the API', () => {
+    expect(() => indianFillFromApi('zerodha', { ...base, quantity: '0', product: 'MIS' })).toThrow(
+      /positive/,
+    );
   });
 });
