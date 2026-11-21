@@ -30,6 +30,14 @@ services:
       timeout: 3s
       retries: 10
 
+  # Catches outgoing mail (password resets) in dev: UI at http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.27
+    restart: unless-stopped
+    ports:
+      - '1025:1025'
+      - '8025:8025'
+
 volumes:
   pgdata:
   redisdata:
