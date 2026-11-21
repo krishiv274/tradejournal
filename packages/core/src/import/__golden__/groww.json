@@ -1,0 +1,97 @@
+{
+  "importer": "groww",
+  "rowCount": 9,
+  "skipped": 1,
+  "executions": [
+    {
+      "externalId": "groww:id:1000000000183921",
+      "symbol": "ASHOKA",
+      "side": "BUY",
+      "quantity": "200.0",
+      "price": "114",
+      "fees": "27.05",
+      "executedAt": "2026-03-16T03:36:00.000Z",
+      "assetClass": "EQUITY",
+      "multiplier": "1",
+      "legGroup": null
+    },
+    {
+      "externalId": "groww:id:1000000024546176",
+      "symbol": "ASHOKA",
+      "side": "SELL",
+      "quantity": "200.0",
+      "price": "135.4",
+      "fees": "28.06",
+      "executedAt": "2026-04-15T05:17:00.000Z",
+      "assetClass": "EQUITY",
+      "multiplier": "1",
+      "legGroup": null
+    },
+    {
+      "externalId": "groww:id:1200000005737742",
+      "symbol": "KNRCON",
+      "side": "BUY",
+      "quantity": "550.0",
+      "price": "118.6",
+      "fees": "27.42",
+      "executedAt": "2026-04-27T03:53:00.000Z",
+      "assetClass": "EQUITY",
+      "multiplier": "1",
+      "legGroup": null
+    },
+    {
+      "externalId": "groww:id:1200000027909278",
+      "symbol": "KNRCON",
+      "side": "SELL",
+      "quantity": "550.0",
+      "price": "122.2",
+      "fees": "42.84",
+      "executedAt": "2026-04-27T09:40:00.000Z",
+      "assetClass": "EQUITY",
+      "multiplier": "1",
+      "legGroup": null
+    },
+    {
+      "externalId": "groww:id:1100000045192903",
+      "symbol": "IRFC",
+      "side": "BUY",
+      "quantity": "7.0",
+      "price": "74.86",
+      "fees": "0.62",
+      "executedAt": "2026-10-29T05:54:00.000Z",
+      "assetClass": "EQUITY",
+      "multiplier": "1",
+      "legGroup": null
+    },
+    {
+      "externalId": "groww:id:1100000064913231",
+      "symbol": "IRFC",
+      "side": "BUY",
+      "quantity": "19.0",
+      "price": "74.6",
+      "fees": "1.68",
+      "executedAt": "2026-10-29T07:14:00.000Z",
+      "assetClass": "EQUITY",
+      "multiplier": "1",
+      "legGroup": null
+    },
+    {
+      "externalId": "groww:id:1100000008029103",
+      "symbol": "IRFC",
+      "side": "SELL",
+      "quantity": "26.0",
+      "price": "79.6153846154",
+      "fees": "2.14",
+      "executedAt": "2026-11-05T03:53:00.000Z",
+      "assetClass": "EQUITY",
+      "multiplier": "1",
+      "legGroup": null
+    }
+  ],
+  "errors": [
+    {
+      "line": 13,
+      "message": "invalid quantity \"abc\""
+    }
+  ]
+}

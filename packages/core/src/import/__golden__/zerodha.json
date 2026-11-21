@@ -69,7 +69,7 @@
       "side": "SELL",
       "quantity": "5",
       "price": "3901.05",
-      "fees": "12.67",
+      "fees": "20.4",
       "executedAt": "2026-11-20T09:50:00.000Z",
       "assetClass": "EQUITY",
       "multiplier": "1",

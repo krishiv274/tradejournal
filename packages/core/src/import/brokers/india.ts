@@ -1,10 +1,10 @@
-import { indianCharges, type IndianSegment } from '../../charges.js';
-import { money } from '../../money.js';
+import type { IndianExchange } from '../../charges.js';
+import { money, roundTo } from '../../money.js';
+import { indianFillFee, type IndianChargeMeta } from '../india-charges.js';
 import {
   defineImporter,
   type AssetClassCode,
   type ImportedExecution,
-  type ImportOptions,
   type ParsedFill,
 } from '../importer.js';
 import { parseDateTime, parsePositive, parsePrice, parseSide } from '../parse.js';
@@ -17,57 +17,48 @@ import { parseDateTime, parsePositive, parsePrice, parseSide } from '../parse.js
 export function indianInstrument(
   symbol: string,
   segmentHint = '',
-): { assetClass: AssetClassCode; segment: (opts: ImportOptions) => IndianSegment } {
+): { assetClass: AssetClassCode; kind: IndianChargeMeta['kind'] } {
   const s = symbol.toUpperCase().replace(/\s+/g, '');
   const hint = segmentHint.toUpperCase();
-  if (/FUT$/.test(s) || /FUT/.test(hint)) return { assetClass: 'FUTURE', segment: () => 'FUTURES' };
+  if (/FUT$/.test(s) || /FUT/.test(hint)) return { assetClass: 'FUTURE', kind: 'FUTURES' };
   if (/\d(CE|PE)$/.test(s) || /OPT|CE$|PE$/.test(hint))
-    return { assetClass: 'OPTION', segment: () => 'OPTIONS' };
-  return {
-    assetClass: 'EQUITY',
-    segment: (opts) => (opts.equityProduct === 'DELIVERY' ? 'EQUITY_DELIVERY' : 'EQUITY_INTRADAY'),
-  };
+    return { assetClass: 'OPTION', kind: 'OPTIONS' };
+  return { assetClass: 'EQUITY', kind: 'EQUITY' };
 }
 
-export function indianFill(
-  opts: ImportOptions,
-  f: {
-    id?: string | undefined;
-    symbol: string;
-    side: 'BUY' | 'SELL';
-    quantity: string;
-    price: string;
-    executedAt: Date;
-    exchange?: string;
-    segmentHint?: string;
-  },
-): ParsedFill {
+const exchangeOf = (exchange?: string): IndianExchange =>
+  exchange?.toUpperCase().startsWith('BSE') || exchange?.toUpperCase() === 'BFO' ? 'BSE' : 'NSE';
+
+/**
+ * A tradebook fill. Charges are not computed here: the importer estimates them
+ * after the whole file is read, when intraday vs delivery can be inferred.
+ */
+export function indianFill(f: {
+  id?: string | undefined;
+  symbol: string;
+  side: 'BUY' | 'SELL';
+  quantity: string;
+  price: string;
+  executedAt: Date;
+  exchange?: string;
+  segmentHint?: string;
+}): ParsedFill {
   // Angel One appends the series (SBIN-EQ); the journal keys on the bare symbol.
   const symbol = f.symbol
     .toUpperCase()
     .replace(/\s+/g, '')
     .replace(/-(EQ|BE|BZ)$/, '');
   const inst = indianInstrument(symbol, f.segmentHint);
-  const value = money(f.quantity).times(f.price);
-  const charges = indianCharges({
-    segment: inst.segment(opts),
-    exchange:
-      f.exchange?.toUpperCase().startsWith('BSE') || f.exchange?.toUpperCase() === 'BFO'
-        ? 'BSE'
-        : 'NSE',
-    buyValue: f.side === 'BUY' ? value : '0',
-    sellValue: f.side === 'SELL' ? value : '0',
-  });
   return {
     id: f.id,
     symbol,
     side: f.side,
     quantity: f.quantity,
     price: f.price,
-    fees: charges.total.toString(),
     executedAt: f.executedAt,
     assetClass: inst.assetClass,
     multiplier: '1',
+    indianCharges: { kind: inst.kind, exchange: exchangeOf(f.exchange) },
   };
 }
 
@@ -89,7 +80,7 @@ export const zerodha = defineImporter({
   },
   required: ['symbol', 'side', 'quantity', 'price', 'id', 'time'],
   row: ({ get, opts }) =>
-    indianFill(opts, {
+    indianFill({
       id: get('id'),
       symbol: get('symbol'),
       side: parseSide(get('side')),
@@ -121,7 +112,7 @@ export const upstox = defineImporter({
   },
   required: ['date', 'symbol', 'side', 'quantity', 'price', 'id', 'scrip'],
   row: ({ get, opts }) =>
-    indianFill(opts, {
+    indianFill({
       id: get('id'),
       symbol: get('symbol'),
       side: parseSide(get('side')),
@@ -152,7 +143,7 @@ export const angelOne = defineImporter({
   },
   required: ['date', 'time', 'symbol', 'side', 'quantity', 'price', 'id', 'order'],
   row: ({ get, opts }) =>
-    indianFill(opts, {
+    indianFill({
       id: get('id'),
       symbol: get('symbol'),
       side: parseSide(get('side')),
@@ -185,7 +176,7 @@ export const dhan = defineImporter({
   row: ({ get, opts }) => {
     const status = get('status').toLowerCase();
     if (status && !['traded', 'executed', 'complete', 'completed'].includes(status)) return null;
-    return indianFill(opts, {
+    return indianFill({
       symbol: get('symbol'),
       side: parseSide(get('side')),
       quantity: parsePositive(get('quantity'), 'quantity'),
@@ -196,6 +187,49 @@ export const dhan = defineImporter({
     });
   },
 });
+
+/**
+ * Groww → Profile → Reports → Transactions → Stocks order history (XLSX).
+ * One row per order with the order's total **Value**, not a price, so
+ * price = value ÷ quantity. Only executed orders are fills.
+ */
+export const groww = defineImporter({
+  id: 'groww',
+  label: 'Groww (stocks order history)',
+  hint: 'Profile → Reports → Transactions → Stocks order history → download.',
+  columns: {
+    name: ['stock name'],
+    symbol: ['symbol'],
+    isin: ['isin'],
+    side: ['type'],
+    quantity: ['quantity'],
+    value: ['value'],
+    exchange: ['exchange'],
+    id: ['exchange order id'],
+    time: ['execution date and time'],
+    status: ['order status'],
+  },
+  required: ['symbol', 'isin', 'side', 'quantity', 'value', 'id', 'time', 'status'],
+  row: ({ get, opts }) => {
+    if (get('status').toLowerCase() !== 'executed') return null; // cancelled, rejected, failed …
+    const quantity = parsePositive(get('quantity'), 'quantity');
+    const value = parsePrice(get('value'));
+    return indianFill({
+      id: get('id'),
+      symbol: get('symbol'),
+      side: parseSide(get('side')),
+      quantity,
+      price: priceFromValue(value, quantity),
+      executedAt: parseDateTime(get('time'), { ...opts, order: 'DMY' }),
+      exchange: get('exchange'),
+    });
+  },
+});
+
+/** Per-unit price from an order total, to the storage scale (10 dp). */
+export function priceFromValue(value: string, quantity: string): string {
+  return roundTo(money(value).dividedBy(quantity), 10).toString();
+}
 
 /**
  * A fill from an Indian broker's API (Kite, Upstox) as an import row. The key
@@ -216,18 +250,23 @@ export function indianFillFromApi(
     product: string;
   },
 ): ImportedExecution {
-  const fill = indianFill(
-    { timeZone: 'UTC', equityProduct: f.product.toUpperCase() === 'CNC' ? 'DELIVERY' : 'INTRADAY' },
-    {
-      id: f.id,
-      symbol: f.symbol,
-      side: f.side,
-      quantity: parsePositive(f.quantity, 'quantity'),
-      price: parsePrice(f.price),
-      executedAt: f.executedAt,
-      exchange: f.exchange,
-      segmentHint: /FO|NFO|BFO/i.test(f.exchange) ? 'FO' : '',
-    },
+  const fill = indianFill({
+    id: f.id,
+    symbol: f.symbol,
+    side: f.side,
+    quantity: parsePositive(f.quantity, 'quantity'),
+    price: parsePrice(f.price),
+    executedAt: f.executedAt,
+    exchange: f.exchange,
+    segmentHint: /FO|NFO|BFO/i.test(f.exchange) ? 'FO' : '',
+  });
+  // The API knows the product, so no inference is needed.
+  const product = f.product.toUpperCase() === 'CNC' ? 'DELIVERY' : 'INTRADAY';
+  const fees = indianFillFee(
+    fill.indianCharges!,
+    product,
+    fill.side,
+    money(fill.quantity).times(fill.price),
   );
   return {
     externalId: `${broker}:id:${f.id}`,
@@ -235,7 +274,7 @@ export function indianFillFromApi(
     side: fill.side,
     quantity: fill.quantity,
     price: fill.price,
-    fees: fill.fees ?? '0',
+    fees: fees.toString(),
     executedAt: fill.executedAt,
     assetClass: fill.assetClass ?? 'EQUITY',
     multiplier: fill.multiplier ?? '1',

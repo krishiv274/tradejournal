@@ -59,6 +59,15 @@ const CASES: Case[] = [
     executions: 4,
     errors: 1,
   },
+  // Groww has no price column: price = Value ÷ Quantity; cancelled orders are skipped.
+  {
+    file: 'groww.csv',
+    expect: 'groww',
+    opts: { timeZone: 'Asia/Kolkata' },
+    executions: 7,
+    errors: 1,
+    skipped: 1,
+  },
   {
     file: 'dhan.csv',
     expect: 'dhan',

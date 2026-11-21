@@ -1,3 +1,4 @@
+import { applyIndianCharges, type IndianChargeMeta } from './india-charges.js';
 import { ValueError, type DayMonthOrder } from './parse.js';
 import { columnIndex, normalizeHeader, toTable, type Table } from './table.js';
 
@@ -40,8 +41,11 @@ export interface ImportOptions {
   /** Zone the export's local times are in (usually the account time zone). */
   timeZone: string;
   order?: DayMonthOrder;
-  /** Indian equity fills are intraday unless told otherwise (tradebooks don't say). */
-  equityProduct?: 'INTRADAY' | 'DELIVERY';
+  /**
+   * Indian equity product for the charges estimate (tradebooks don't say).
+   * AUTO (default): same-day round trips are intraday, anything held is delivery.
+   */
+  equityProduct?: 'AUTO' | 'INTRADAY' | 'DELIVERY';
   /** Contract size overrides by symbol or root, e.g. { XAUUSD: '100', ES: '50' }. */
   multipliers?: Record<string, string>;
   /** The account's currency; FX pairs quoted in another currency need converting. */
@@ -71,6 +75,8 @@ export interface ParsedFill {
   assetClass?: AssetClassCode | undefined;
   multiplier?: string | undefined;
   legGroup?: string | null | undefined;
+  /** Indian fill without charges: estimated after the whole file is read. */
+  indianCharges?: IndianChargeMeta | undefined;
 }
 
 export interface RowContext {
@@ -134,6 +140,7 @@ export function runRows(
   };
   const seen = new Map<string, number>();
   const state: Record<string, string> = {};
+  const indian: { index: number; meta: IndianChargeMeta }[] = [];
   for (const { line, cells } of table.rows) {
     try {
       const out = row({
@@ -150,6 +157,8 @@ export function runRows(
       for (const f of Array.isArray(out) ? out : [out]) {
         if (!f.symbol) throw new ValueError('missing symbol');
         const key = f.id ? `id:${f.id}` : generatedKey(f, seen);
+        if (f.indianCharges)
+          indian.push({ index: result.executions.length, meta: f.indianCharges });
         result.executions.push({
           externalId: `${importer}:${key}`,
           symbol: f.symbol,
@@ -168,6 +177,8 @@ export function runRows(
       result.errors.push({ line, message: err.message, raw: rawRecord(table.header, cells) });
     }
   }
+  // Needs every fill of the file to tell intraday from delivery.
+  if (indian.length) applyIndianCharges(result.executions, indian, opts);
   return result;
 }
 
