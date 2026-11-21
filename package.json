@@ -18,7 +18,10 @@
     "format:check": "prettier --check .",
     "db:generate": "pnpm --filter @tradejournal/db generate",
     "progress": "bash scripts/progress.sh",
-    "prepare": "husky"
+    "prepare": "husky",
+    "db:migrate": "pnpm --filter @tradejournal/db migrate:deploy",
+    "db:seed": "pnpm --filter @tradejournal/api db:seed",
+    "test:int": "pnpm --filter @tradejournal/api test:int"
   },
   "devDependencies": {
     "@commitlint/cli": "21.2.4",
