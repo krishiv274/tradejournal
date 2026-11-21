@@ -15,3 +15,5 @@ data/
 playwright-report/
 test-results/
 packages/db/src/generated/
+next-env.d.ts
+*.tsbuildinfo
