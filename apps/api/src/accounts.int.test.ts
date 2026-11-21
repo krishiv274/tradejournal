@@ -154,8 +154,8 @@ describe('archiving', () => {
       accountCount: 2,
       tradeCount: 3,
       byCurrency: [
-        { currency: 'INR', tradeCount: 2, netPnl: '177.9' },
-        { currency: 'USD', tradeCount: 1, netPnl: '120.5' },
+        { currency: 'INR', tradeCount: 2, netPnl: '177.9', grossPnl: '177.9', fees: '0' },
+        { currency: 'USD', tradeCount: 1, netPnl: '120.5', grossPnl: '120.5', fees: '0' },
       ],
     });
 
@@ -166,7 +166,9 @@ describe('archiving', () => {
     expect(after).toEqual({
       accountCount: 1,
       tradeCount: 1,
-      byCurrency: [{ currency: 'USD', tradeCount: 1, netPnl: '120.5' }],
+      byCurrency: [
+        { currency: 'USD', tradeCount: 1, netPnl: '120.5', grossPnl: '120.5', fees: '0' },
+      ],
     });
 
     // Hidden from the default list, visible on request, data retained.
