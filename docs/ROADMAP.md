@@ -3,7 +3,7 @@
 Status key: [ ] not started · [~] in progress · [x] done (merged + tagged)
 
 - [x] Phase 0 — Foundations (monorepo, CI, Docker, app shell)
-- [ ] Phase 1 — Auth, accounts, data model
+- [x] Phase 1 — Auth, accounts, data model
 - [ ] Phase 2 — Trade engine & metrics core
 - [ ] Phase 3 — Trade import & broker sync
 - [ ] Phase 4 — Dashboard
@@ -21,4 +21,10 @@ Status key: [ ] not started · [~] in progress · [x] done (merged + tagged)
 
 ## Known gaps
 
-_(none yet)_
+- **OAuth (GitHub/Google)** is implemented and tested up to the provider redirect, but not
+  against live providers (needs real client credentials).
+- **Email verification** is not enforced; users can sign in right after sign-up.
+- **Email change** is not supported in settings yet.
+- **Seed fees** are flat approximations; the real Indian charges engine (STT, GST, stamp
+  duty, exchange fees) arrives with the trade engine and importers (Phases 2–3).
+- **Exchange calendar** is stored per account but unused until Phase 2.

@@ -1,10 +1,11 @@
 # Architecture
 
 ```
-            ┌──────────────┐   HTTP/JSON    ┌──────────────┐
+            ┌──────────────┐  /api/* proxy  ┌──────────────┐
  browser ──▶│  apps/web    │ ─────────────▶ │  apps/api    │──▶ PostgreSQL (Prisma)
-            │  Next.js     │                │  Fastify     │──▶ Redis (BullMQ, Phase 3+)
-            └──────┬───────┘                └──────┬───────┘
+ (1 origin) │  Next.js     │   (rewrites)   │  Fastify     │──▶ Redis (BullMQ, Phase 3+)
+            └──────┬───────┘                │ + Better Auth│──▶ SMTP (Mailpit in dev)
+                   │                        └──────┬───────┘
                    │ imports                       │ imports
                    ▼                               ▼
             packages/shared  (zod schemas + types, used by both)
@@ -32,10 +33,28 @@ Internal packages compile to `dist/`; Turborepo builds dependencies first (`^bui
 ## Web shell
 
 - Navigation is data-driven from `apps/web/src/lib/nav.ts`; each section maps to a roadmap phase.
-- Theme: `next-themes` toggles a `dark` class on `<html>`; colors are semantic CSS variables
+- Theme: OLED black + violet by default (ADR-016). `next-themes` toggles a `dark` class on `<html>`; colors are semantic CSS variables
   in `globals.css` (`--surface`, `--muted`, `--profit`, `--loss`, `--accent` …) exposed to
   Tailwind via `@theme inline`.
 - UI preferences (sidebar collapsed, theme) live in `localStorage`; no app data does.
+
+## Auth & sessions (Phase 1)
+
+- Better Auth runs inside Fastify at `/api/auth/*` (`apps/api/src/routes/auth.ts` bridges
+  Fastify to Better Auth's fetch handler with the raw body). Sessions are DB rows; the cookie
+  is first-party because the browser only sees the web origin (ADR-011, ADR-012).
+- `routes/protected.ts` guards everything else: resolves the session, sets
+  `request.userId`, rejects untrusted-origin writes. Every query filters by `userId` (ADR-015).
+- The web `(app)` layout resolves the user server-side (`lib/session.ts`) and redirects to
+  `/login`; `(auth)` pages redirect signed-in users to the dashboard.
+- Mail goes through a `Mailer` seam: SMTP when `SMTP_URL` is set, otherwise the log.
+
+## Data model
+
+`packages/db/prisma/schema.prisma` holds the full domain from the spec (auth tables,
+accounts, executions, trades, tags, strategies, journal, notes, progress, imports, broker
+connections, prop firms, backtests, replays, AI, spaces, courses, audit log). Later phases
+extend it. Archived accounts keep their data; analytics start from `analyticsTradeScope`.
 
 ## API
 
@@ -44,6 +63,8 @@ Internal packages compile to `dist/`; Turborepo builds dependencies first (`^bui
 - Logging: pino (pretty in dev, JSON in prod).
 - Errors: 5xx details are hidden from clients and passed to an optional reporter
   (Sentry-ready seam).
+- `/api/me` (GET, PATCH settings) · `/api/accounts` CRUD + `/archive`, `/unarchive` ·
+  `/api/trades/summary` (per-currency net P&L, archive-aware).
 - `GET /health` → `{ status: ok|degraded, version, uptimeSeconds, timestamp, checks }`.
 
 ## Testing
@@ -51,4 +72,7 @@ Internal packages compile to `dist/`; Turborepo builds dependencies first (`^bui
 - Unit: Vitest in each package (`pnpm test`; `pnpm test:coverage` enforces core thresholds).
 - API integration: `fastify.inject` locally; CI also boots the built API against Postgres and
   Redis service containers.
-- E2E: Playwright against a production build, desktop and mobile viewports.
+- Integration: `pnpm test:int` runs `apps/api/src/*.int.test.ts` against a real
+  `tradejournal_test` database (created and migrated automatically) with real Better Auth.
+- E2E: Playwright against production builds of web (3100) and API (4100) with Postgres,
+  desktop and mobile viewports.

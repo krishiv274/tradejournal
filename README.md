@@ -6,18 +6,27 @@ phase by phase. See `docs/ROADMAP.md` for status.
 ## Requirements
 
 - Node.js 26 (`.nvmrc`) and pnpm 10 (`npm i -g pnpm@10`)
-- Docker Desktop (for Postgres 16 and Redis 7)
+- Docker Desktop (for Postgres 16, Redis 7 and Mailpit)
 
 ## Run it
 
 ```bash
 pnpm i
-docker compose up -d     # Postgres :5432, Redis :6379
+docker compose up -d     # Postgres :5432, Redis :6379, Mailpit :8025
+pnpm db:migrate          # apply database migrations
+pnpm db:seed             # optional: demo user with ~175 realistic trades
 pnpm dev                 # web http://localhost:3000 · api http://localhost:4000/health
 ```
 
-No `.env` is needed for local dev; defaults match `docker-compose.yml`. To override, copy
-`.env.example` to `.env`. Without Docker running the app still starts, and `/health` reports
+Sign up at http://localhost:3000/signup, or log in as the seeded demo user
+**demo@tradejournal.dev / demo-password-123** (INR, USD and prop FX accounts plus an archived
+paper account). Re-running `pnpm db:seed` replaces the demo user.
+
+No `.env` is needed for local dev; defaults match `docker-compose.yml` and password-reset
+links are printed in the API log. To deliver them to Mailpit instead, copy `.env.example` to
+`.env` and set `SMTP_URL=smtp://localhost:1025` (inbox at http://localhost:8025). GitHub /
+Google buttons appear once a provider's client id and secret are set; the callback URL is
+`<APP_URL>/api/auth/callback/<provider>`. Production requires `BETTER_AUTH_SECRET` (32+ chars). Without Docker running the app still starts, and `/health` reports
 `degraded`.
 
 ## Quality checks
@@ -25,10 +34,12 @@ No `.env` is needed for local dev; defaults match `docker-compose.yml`. To overr
 ```bash
 pnpm lint            # ESLint
 pnpm typecheck       # tsc --strict across all packages
-pnpm test            # Vitest unit + API integration tests
+pnpm test            # Vitest unit tests
+pnpm test:int        # API integration tests against Postgres (needs docker compose)
 pnpm test:coverage   # same, with coverage thresholds (core ≥ 95%)
 pnpm test:e2e        # Playwright (first time: pnpm --filter @tradejournal/web exec playwright install chromium)
 pnpm format:check    # Prettier
+pnpm --filter @tradejournal/db migrate:verify   # migrations up -> down -> up on a scratch DB
 ```
 
 Commits must follow Conventional Commits (enforced by commitlint); staged files are
