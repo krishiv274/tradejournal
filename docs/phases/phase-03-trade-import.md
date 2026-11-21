@@ -70,9 +70,29 @@ and never fatal, and trades rebuilt by the Phase 2 engine afterwards.
 
 ## Acceptance criteria
 
-- [ ] Golden-file test per importer (fixture → approved normalised output)
-- [ ] Re-importing the same file creates zero duplicates
-- [ ] Malformed rows are reported (row, reason) and do not abort the import
-- [ ] Sync failures are stored and visible in the UI
-- [ ] Manual entry and execution edit/delete rebuild trades
-- [ ] Lint, typecheck, unit, integration and e2e green locally and in CI
+- [x] Golden-file test per importer (fixture → approved normalised output)
+- [x] Re-importing the same file creates zero duplicates
+- [x] Malformed rows are reported (row, reason) and do not abort the import
+- [x] Sync failures are stored and visible in the UI
+- [x] Manual entry and execution edit/delete rebuild trades
+- [x] Lint, typecheck, unit, integration and e2e green locally and in CI
+
+## Outcome
+
+All acceptance criteria verified on 2026-11-22.
+
+- Golden files for all 10 importers + Generic (11 fixtures), each with valid, skipped and
+  malformed rows; outputs reviewed line by line (charges hand-checked, time zones incl. MT
+  server time). Review caught an MT4 USDJPY P&L in yen; fixed by deriving the multiplier
+  from the statement's profit.
+- Re-import: integration + e2e prove the second upload adds 0 fills (6 duplicates), also for
+  files without broker ids.
+- Malformed rows are reported with line, reason and raw values; never fatal (XLSX, binary
+  and unknown files fail the job, not the server).
+- Sync failures: rejected token, expired session and broker outage set the connection to
+  ERROR with a message; the UI shows it; reconnecting clears it.
+- Tests: core 212 (99.4% stmts / 96.5% branches), API 13 unit + 71 integration, web 5,
+  e2e 25 (desktop + mobile). Migration 3 verified up → down → up. CI run 44940058155 green.
+- Known gaps (ROADMAP): representative rather than real broker files; Fyers/Groww/ICICI/
+  Webull/cTrader importers and Dhan/Angel/Fyers connectors not built; live broker APIs
+  untested; MT5 cross-currency pairs and swap credits.
