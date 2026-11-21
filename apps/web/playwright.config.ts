@@ -1,6 +1,10 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const PORT = 3100;
+// Isolated ports so e2e never collides with `pnpm dev` (3000/4000).
+const WEB_PORT = 3100;
+const API_PORT = 4100;
+const WEB_URL = `http://localhost:${WEB_PORT}`;
+const API_URL = `http://localhost:${API_PORT}`;
 
 export default defineConfig({
   testDir: './e2e',
@@ -9,18 +13,35 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
-    baseURL: `http://localhost:${PORT}`,
+    baseURL: WEB_URL,
     trace: 'on-first-retry',
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
     { name: 'mobile', use: { ...devices['Pixel 7'] } },
   ],
-  // Runs against a production build so e2e catches build-only issues.
-  webServer: {
-    command: `pnpm build && pnpm exec next start --port ${PORT}`,
-    url: `http://localhost:${PORT}`,
-    reuseExistingServer: !process.env.CI,
-    timeout: 240_000,
-  },
+  // Production builds of both apps, so e2e catches build-only issues. Needs Postgres
+  // with migrations applied (docker compose locally, a service container in CI).
+  webServer: [
+    {
+      command: 'pnpm --filter @tradejournal/api build && node ../api/dist/server.js',
+      url: `${API_URL}/health`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+      env: {
+        NODE_ENV: 'test',
+        API_PORT: String(API_PORT),
+        APP_URL: WEB_URL,
+        CORS_ORIGIN: WEB_URL,
+        LOG_LEVEL: 'warn',
+      },
+    },
+    {
+      command: `pnpm build && pnpm exec next start --port ${WEB_PORT}`,
+      url: `${WEB_URL}/login`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 240_000,
+      env: { API_URL },
+    },
+  ],
 });

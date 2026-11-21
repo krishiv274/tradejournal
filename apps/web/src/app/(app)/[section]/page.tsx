@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { NavIcon } from '@/components/nav-icon';
-import { NAV_ITEMS, findNavItem } from '@/lib/nav';
+import { PLACEHOLDER_ITEMS, findNavItem } from '@/lib/nav';
 
 // Only known sections exist; anything else is a 404.
 export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return NAV_ITEMS.map((item) => ({ section: item.slug }));
+  return PLACEHOLDER_ITEMS.map((item) => ({ section: item.slug }));
 }
 
 export async function generateMetadata({ params }: PageProps<'/[section]'>): Promise<Metadata> {
@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: PageProps<'/[section]'>): Pro
 export default async function SectionPage({ params }: PageProps<'/[section]'>) {
   const { section } = await params;
   const item = findNavItem(section);
-  if (!item) notFound();
+  if (!item || item.dedicatedRoute) notFound();
 
   return (
     <div className="mx-auto max-w-5xl">

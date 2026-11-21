@@ -76,3 +76,63 @@ the docker-compose values. Production still fails fast on missing config.
 which fits poorly with a separate Fastify API (ADR-001).
 **Decision.** Choose in Phase 1; leading candidate is Better Auth (framework-agnostic, Prisma
 adapter, email/password + OAuth). Recorded here so the choice is not forgotten.
+
+## ADR-011 — Same-origin API through a Next.js rewrite (Phase 1)
+
+**Context.** ADR-001 split web (Next) and API (Fastify) into two origins. Auth cookies across
+origins need `SameSite=None`, CORS with credentials, and per-environment cookie domains.
+**Decision.** The browser only talks to the web origin. `next.config.ts` rewrites `/api/*`
+(and `/api/health`) to `API_URL`. All API routes live under `/api`. Server components call
+the API directly with the forwarded cookie (`lib/session.ts`).
+**Consequences.** First-party `SameSite=Lax` cookies; OAuth callbacks and reset links use
+the public web URL (`APP_URL`). `API_URL` is read when the web app builds/starts. CORS
+stays on the API only for direct calls.
+
+## ADR-012 — Better Auth for authentication; `AuthAccount` naming (Phase 1)
+
+**Decision.** Resolves ADR-010: Better Auth `1.7.20` with its Prisma adapter, mounted in
+Fastify at `/api/auth/*` through a small raw-body bridge (`routes/auth.ts`). Email +
+password (scrypt hashes), DB sessions (30 days, sliding daily), password reset (1-hour
+tokens, revokes other sessions), GitHub/Google OAuth enabled only when both id and secret
+are set. Telemetry off; rate limiting on in production.
+**Naming.** Better Auth's credential/OAuth table is called "account". The spec's domain
+`Account` is a trading account, so Better Auth's model is renamed `AuthAccount`
+(`auth_accounts`).
+**Preferences** (timezone, currency, default P&L method, theme) live on `User` but are not
+declared to Better Auth, so sign-up can't set them; DB defaults apply.
+
+## ADR-013 — Numeric precision for money, prices and quantities (Phase 1)
+
+**Decision.** Every money/price/quantity column is `numeric(28,10)` (18 integer + 10
+fractional digits). This covers crypto quantities and sub-pip FX prices as well as large INR
+balances, in one type. R-multiple is `numeric(12,4)`. On the wire, these values are decimal
+strings validated by `decimalStringSchema`; JS numbers are rejected.
+
+## ADR-014 — Reversible migrations via generated `down.sql` (Phase 1)
+
+**Context.** Prisma Migrate has no down migrations; the DoD requires reversible migrations
+tested on a fresh DB.
+**Decision.** Each migration folder holds a `down.sql` generated with
+`prisma migrate diff --from-schema <schema at this migration> --to-schema <schema before> --script`
+(`--to-empty` for the first). `pnpm --filter @tradejournal/db migrate:verify` builds a scratch
+database, applies all migrations, applies every `down.sql` newest-first, asserts an empty
+schema, migrates up again and asserts no drift from `schema.prisma`. CI runs it.
+
+## ADR-015 — Isolation by `userId` on every row; 404 for foreign ids (Phase 1)
+
+**Decision.** Every user-owned table carries an indexed `userId`, even when it could be
+derived through a parent (e.g. `Trade.userId` beside `accountId`). Route handlers get
+`request.userId` from the session guard and filter by it. A resource owned by someone else
+returns 404 (never 403), so ids can't be probed. Integration tests prove this per endpoint.
+`analyticsTradeScope(userId)` (user's trades on non-archived accounts) is the starting
+filter for all dashboard/report queries; archiving never deletes data.
+Writes from an untrusted `Origin` get a 403, on top of `SameSite=Lax`.
+
+## ADR-016 — OLED-black + violet default theme; CSS-only motion (Phase 1)
+
+**Decision (user request).** Dark is the default theme: true black `#000` background (OLED
+pixels off), near-black violet-tinted surfaces and an electric violet accent; light mirrors
+it on lavender-white. The user's choice is stored on their account and applied on load.
+Motion is CSS keyframes and transitions (page enter, stagger, pop-in, glow), with no
+animation library, and is disabled under `prefers-reduced-motion`. TanStack Query gives
+optimistic updates so actions feel instant.

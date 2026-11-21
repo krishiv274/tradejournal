@@ -61,10 +61,19 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @tradejournal/api... build
+      - name: Apply migrations
+        run: pnpm db:migrate
+      - name: Migrations are reversible (up -> down -> up on a scratch DB)
+        run: pnpm --filter @tradejournal/db migrate:verify
+      - name: API integration tests (auth, accounts, isolation, seed)
+        run: pnpm test:int
+      - name: Seed produces the demo user
+        run: pnpm db:seed
       - name: Health endpoint reports ok with live dependencies
         env:
           NODE_ENV: production
           API_PORT: '4000'
+          BETTER_AUTH_SECRET: ci-only-secret-that-is-at-least-32-characters-long
         run: |
           node apps/api/dist/server.js > api.log 2>&1 &
           for i in $(seq 1 30); do
@@ -77,6 +86,17 @@ jobs:
   e2e:
     name: Playwright e2e
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: tradejournal
+          POSTGRES_PASSWORD: tradejournal
+          POSTGRES_DB: tradejournal
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U tradejournal" --health-interval 5s --health-timeout 3s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -85,7 +105,8 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @tradejournal/web... --filter '!@tradejournal/web' build
+      - run: pnpm --filter @tradejournal/web... --filter @tradejournal/api... --filter '!@tradejournal/web' --filter '!@tradejournal/api' build
+      - run: pnpm db:migrate
       - run: pnpm --filter @tradejournal/web exec playwright install --with-deps chromium
       - run: pnpm test:e2e
       - uses: actions/upload-artifact@v4

@@ -35,6 +35,21 @@ describe('parseApiEnv', () => {
     );
   });
 
+  it('requires a real auth secret in production but supplies one in dev', () => {
+    expect(() => parseApiEnv({ NODE_ENV: 'production', ...baseEnv })).toThrow(/BETTER_AUTH_SECRET/);
+    expect(() =>
+      parseApiEnv({ NODE_ENV: 'production', ...baseEnv, BETTER_AUTH_SECRET: 'short' }),
+    ).toThrow(/at least 32/);
+    expect(parseApiEnv(baseEnv).BETTER_AUTH_SECRET).toBe(DEV_SERVICE_DEFAULTS.BETTER_AUTH_SECRET);
+  });
+
+  it('treats empty OAuth and SMTP vars as unset', () => {
+    const env = parseApiEnv({ ...baseEnv, GITHUB_CLIENT_ID: '', SMTP_URL: '' });
+    expect(env.GITHUB_CLIENT_ID).toBeUndefined();
+    expect(env.SMTP_URL).toBeUndefined();
+    expect(env.APP_URL).toBe('http://localhost:3000');
+  });
+
   it('rejects an invalid port', () => {
     expect(() => parseApiEnv({ ...baseEnv, API_PORT: '99999' })).toThrow(/API_PORT/);
   });

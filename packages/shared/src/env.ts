@@ -1,5 +1,11 @@
 import { z } from 'zod';
 
+/** Empty strings (common in .env files) count as unset. */
+const optionalString = z
+  .string()
+  .optional()
+  .transform((v) => (v ? v : undefined));
+
 /** Server-side env for apps/api. Parsed once at boot; invalid config fails fast. */
 export const apiEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -9,21 +15,31 @@ export const apiEnvSchema = z.object({
   CORS_ORIGIN: z.string().default('http://localhost:3000'),
   DATABASE_URL: z.string().min(1),
   REDIS_URL: z.string().min(1),
-  SENTRY_DSN: z
-    .string()
-    .optional()
-    .transform((v) => (v ? v : undefined)),
+  SENTRY_DSN: optionalString,
+  /** Public origin of the web app. Auth links and OAuth callbacks are built from it. */
+  APP_URL: z.url().default('http://localhost:3000'),
+  /** Signs session cookies and tokens. Required (32+ chars) in production. */
+  BETTER_AUTH_SECRET: z.string().min(32, 'BETTER_AUTH_SECRET must be at least 32 characters'),
+  GITHUB_CLIENT_ID: optionalString,
+  GITHUB_CLIENT_SECRET: optionalString,
+  GOOGLE_CLIENT_ID: optionalString,
+  GOOGLE_CLIENT_SECRET: optionalString,
+  /** e.g. smtp://localhost:1025 (Mailpit). Unset → emails are logged instead of sent. */
+  SMTP_URL: optionalString,
+  MAIL_FROM: z.string().default('TradeJournal <no-reply@tradejournal.local>'),
 });
 
 export type ApiEnv = z.infer<typeof apiEnvSchema>;
 
 /**
- * Local defaults matching docker-compose.yml, so a fresh clone runs without a
- * .env file. Never applied in production, where missing config must fail fast.
+ * Local defaults matching docker-compose.yml (plus a throwaway auth secret), so a
+ * fresh clone runs without a .env file. Never applied in production, where missing
+ * config must fail fast.
  */
 export const DEV_SERVICE_DEFAULTS = {
   DATABASE_URL: 'postgresql://tradejournal:tradejournal@localhost:5432/tradejournal?schema=public',
   REDIS_URL: 'redis://localhost:6379',
+  BETTER_AUTH_SECRET: 'dev-only-insecure-secret-do-not-use-in-production',
 } as const;
 
 export function parseApiEnv(source: Record<string, string | undefined>): ApiEnv {
@@ -34,6 +50,7 @@ export function parseApiEnv(source: Record<string, string | undefined>): ApiEnv 
         ...source,
         DATABASE_URL: source.DATABASE_URL || DEV_SERVICE_DEFAULTS.DATABASE_URL,
         REDIS_URL: source.REDIS_URL || DEV_SERVICE_DEFAULTS.REDIS_URL,
+        BETTER_AUTH_SECRET: source.BETTER_AUTH_SECRET || DEV_SERVICE_DEFAULTS.BETTER_AUTH_SECRET,
       };
   const result = apiEnvSchema.safeParse(input);
   if (!result.success) {

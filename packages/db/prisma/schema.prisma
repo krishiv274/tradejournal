@@ -1,6 +1,10 @@
 // TradeJournal database schema.
-// Phase 0: generator + datasource only. The full domain model lands in Phase 1.
-// Money columns will use Decimal (Postgres numeric), never Float.
+//
+// Conventions
+// - Money, prices and quantities are Decimal (Postgres numeric), never Float. See ADR-007/013.
+// - Every user-owned row carries `userId` (indexed) so per-user isolation is one where-clause.
+// - Soft archive uses `archivedAt`; archived rows are retained but excluded from analytics.
+// - Table names are snake_case plural via @@map; columns stay camelCase.
 
 generator client {
   provider = "prisma-client"
@@ -9,4 +13,774 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+// ─────────────────────────────────────────────────────────────── Enums
+
+enum AccountType {
+  LIVE
+  DEMO
+  PROP
+}
+
+enum AccountStatus {
+  ACTIVE
+  INACTIVE
+  CLOSED
+}
+
+enum PnlMethod {
+  FIFO
+  LIFO
+  WAVG
+}
+
+enum ThemePreference {
+  LIGHT
+  DARK
+  SYSTEM
+}
+
+enum AssetClass {
+  EQUITY
+  FUTURE
+  OPTION
+  FOREX
+  CRYPTO
+  CFD
+  INDEX
+  OTHER
+}
+
+enum TradeSide {
+  LONG
+  SHORT
+}
+
+enum ExecutionSide {
+  BUY
+  SELL
+}
+
+enum ImportStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+enum ConnectionStatus {
+  ACTIVE
+  ERROR
+  DISCONNECTED
+}
+
+enum PropEvaluationStatus {
+  IN_PROGRESS
+  PASSED
+  FAILED
+  FUNDED
+}
+
+enum BacktestStatus {
+  DRAFT
+  RUNNING
+  COMPLETED
+}
+
+enum AiRole {
+  USER
+  ASSISTANT
+  TOOL
+  SYSTEM
+}
+
+enum SpaceRole {
+  OWNER
+  COACH
+  STUDENT
+}
+
+enum ProgressRuleKind {
+  MANUAL
+  AUTOMATIC
+}
+
+// ─────────────────────────────────────────────────────────────── Auth (Better Auth)
+
+model User {
+  id            String   @id
+  name          String
+  email         String   @unique
+  emailVerified Boolean  @default(false)
+  image         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Preferences (owned by TradeJournal, not Better Auth)
+  timezone         String          @default("UTC")
+  currency         String          @default("USD") @db.VarChar(3)
+  defaultPnlMethod PnlMethod       @default(FIFO)
+  theme            ThemePreference @default(DARK)
+
+  sessions           Session[]
+  authAccounts       AuthAccount[]
+  accounts           Account[]
+  executions         Execution[]
+  trades             Trade[]
+  tags               Tag[]
+  strategies         Strategy[]
+  missedTrades       MissedTrade[]
+  dailyJournals      DailyJournal[]
+  notes              Note[]
+  noteFolders        NoteFolder[]
+  progressRules      ProgressRule[]
+  progressChecks     ProgressCheck[]
+  dashboardTemplates DashboardTemplate[]
+  reportPresets      ReportPreset[]
+  importJobs         ImportJob[]
+  brokerConnections  BrokerConnection[]
+  propFirmAccounts   PropFirmAccount[]
+  backtestSessions   BacktestSession[]
+  replaySessions     ReplaySession[]
+  aiConversations    AiConversation[]
+  aiCreditLedger     AiCreditLedger[]
+  ownedSpaces        Space[]
+  spaceMemberships   SpaceMember[]
+  spaceComments      SpaceComment[]
+  auditLogs          AuditLog[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+/// Better Auth's credential / OAuth link table ("account" in Better Auth terms).
+/// Renamed so the domain keeps `Account` for trading accounts (ADR-012).
+model AuthAccount {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("auth_accounts")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verifications")
+}
+
+// ─────────────────────────────────────────────────────────────── Trading accounts & trades
+
+model Account {
+  id               String        @id @default(cuid())
+  userId           String
+  user             User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name             String
+  broker           String?
+  currency         String        @db.VarChar(3)
+  timezone         String
+  type             AccountType   @default(LIVE)
+  pnlMethod        PnlMethod     @default(FIFO)
+  status           AccountStatus @default(ACTIVE)
+  initialBalance   Decimal       @default(0) @db.Decimal(28, 10)
+  /// Exchange calendar id (e.g. "XNSE", "XNYS"); used from Phase 2 for session boundaries.
+  exchangeCalendar String?
+  archivedAt       DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  executions        Execution[]
+  trades            Trade[]
+  missedTrades      MissedTrade[]
+  importJobs        ImportJob[]
+  brokerConnections BrokerConnection[]
+  propFirmAccount   PropFirmAccount?
+
+  @@index([userId, archivedAt])
+  @@map("accounts")
+}
+
+/// A raw fill as reported by the broker. Trades are aggregated from executions (Phase 2).
+model Execution {
+  id          String        @id @default(cuid())
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId   String
+  account     Account       @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  tradeId     String?
+  trade       Trade?        @relation(fields: [tradeId], references: [id], onDelete: SetNull)
+  importJobId String?
+  importJob   ImportJob?    @relation(fields: [importJobId], references: [id], onDelete: SetNull)
+  symbol      String
+  assetClass  AssetClass    @default(EQUITY)
+  side        ExecutionSide
+  quantity    Decimal       @db.Decimal(28, 10)
+  price       Decimal       @db.Decimal(28, 10)
+  fees        Decimal       @default(0) @db.Decimal(28, 10)
+  executedAt  DateTime
+  /// Broker-side id, used to deduplicate re-imports.
+  externalId  String?
+  raw         Json?
+  createdAt   DateTime      @default(now())
+
+  @@unique([accountId, externalId])
+  @@index([userId, executedAt])
+  @@index([tradeId])
+  @@map("executions")
+}
+
+/// An aggregated position lifecycle (open → close).
+model Trade {
+  id          String     @id @default(cuid())
+  userId      String
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId   String
+  account     Account    @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  strategyId  String?
+  strategy    Strategy?  @relation(fields: [strategyId], references: [id], onDelete: SetNull)
+  symbol      String
+  assetClass  AssetClass @default(EQUITY)
+  side        TradeSide
+  /// Contract multiplier / lot size (e.g. NIFTY lot, futures point value). 1 for cash equity.
+  multiplier  Decimal    @default(1) @db.Decimal(28, 10)
+  openedAt    DateTime
+  closedAt    DateTime?
+  quantity    Decimal    @db.Decimal(28, 10)
+  avgEntry    Decimal    @db.Decimal(28, 10)
+  avgExit     Decimal?   @db.Decimal(28, 10)
+  fees        Decimal    @default(0) @db.Decimal(28, 10)
+  grossPnl    Decimal?   @db.Decimal(28, 10)
+  netPnl      Decimal?   @db.Decimal(28, 10)
+  /// Planned risk in account currency; the R-multiple is netPnl / initialRisk.
+  initialRisk Decimal?   @db.Decimal(28, 10)
+  rMultiple   Decimal?   @db.Decimal(12, 4)
+  mae         Decimal?   @db.Decimal(28, 10)
+  mfe         Decimal?   @db.Decimal(28, 10)
+  rating      Int?
+  notes       String?
+  screenshots String[]   @default([])
+  isOpen      Boolean    @default(false)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  executions  Execution[]
+  tags        TradeTag[]
+  ruleChecks  TradeRuleCheck[]
+  notesLinked Note[]
+  replays     ReplaySession[]
+
+  @@index([userId, closedAt])
+  @@index([accountId, closedAt])
+  @@index([userId, symbol])
+  @@map("trades")
+}
+
+model Tag {
+  id        String     @id @default(cuid())
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  category  String?
+  color     String?
+  createdAt DateTime   @default(now())
+  trades    TradeTag[]
+
+  @@unique([userId, name])
+  @@map("tags")
+}
+
+model TradeTag {
+  tradeId String
+  trade   Trade  @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+  tagId   String
+  tag     Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([tradeId, tagId])
+  @@index([tagId])
+  @@map("trade_tags")
+}
+
+// ─────────────────────────────────────────────────────────────── Strategies (playbooks)
+
+model Strategy {
+  id          String              @id @default(cuid())
+  userId      String
+  user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  color       String?
+  archivedAt  DateTime?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  ruleGroups  StrategyRuleGroup[]
+  trades      Trade[]
+  missed      MissedTrade[]
+
+  @@index([userId])
+  @@map("strategies")
+}
+
+model StrategyRuleGroup {
+  id         String         @id @default(cuid())
+  strategyId String
+  strategy   Strategy       @relation(fields: [strategyId], references: [id], onDelete: Cascade)
+  name       String
+  position   Int            @default(0)
+  rules      StrategyRule[]
+
+  @@index([strategyId])
+  @@map("strategy_rule_groups")
+}
+
+model StrategyRule {
+  id       String            @id @default(cuid())
+  groupId  String
+  group    StrategyRuleGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  text     String
+  position Int               @default(0)
+  checks   TradeRuleCheck[]
+
+  @@index([groupId])
+  @@map("strategy_rules")
+}
+
+model TradeRuleCheck {
+  tradeId  String
+  trade    Trade        @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+  ruleId   String
+  rule     StrategyRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  followed Boolean
+
+  @@id([tradeId, ruleId])
+  @@map("trade_rule_checks")
+}
+
+model MissedTrade {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId    String?
+  account      Account?  @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  strategyId   String?
+  strategy     Strategy? @relation(fields: [strategyId], references: [id], onDelete: SetNull)
+  symbol       String
+  side         TradeSide
+  occurredAt   DateTime
+  potentialPnl Decimal?  @db.Decimal(28, 10)
+  reason       String?
+  createdAt    DateTime  @default(now())
+
+  @@index([userId, occurredAt])
+  @@map("missed_trades")
+}
+
+// ─────────────────────────────────────────────────────────────── Journal, notes, progress
+
+model DailyJournal {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Calendar day in the user's timezone.
+  date      DateTime @db.Date
+  content   Json?
+  mood      Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  notes     Note[]
+
+  @@unique([userId, date])
+  @@map("daily_journals")
+}
+
+model NoteFolder {
+  id        String       @id @default(cuid())
+  userId    String
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  parentId  String?
+  parent    NoteFolder?  @relation("FolderTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children  NoteFolder[] @relation("FolderTree")
+  notes     Note[]
+  createdAt DateTime     @default(now())
+
+  @@index([userId])
+  @@map("note_folders")
+}
+
+model Note {
+  id        String        @id @default(cuid())
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  folderId  String?
+  folder    NoteFolder?   @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  tradeId   String?
+  trade     Trade?        @relation(fields: [tradeId], references: [id], onDelete: SetNull)
+  journalId String?
+  journal   DailyJournal? @relation(fields: [journalId], references: [id], onDelete: SetNull)
+  title     String
+  /// TipTap JSON document (Phase 9).
+  content   Json?
+  pinned    Boolean       @default(false)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@index([userId, updatedAt])
+  @@map("notes")
+}
+
+model ProgressRule {
+  id        String           @id @default(cuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  kind      ProgressRuleKind @default(MANUAL)
+  /// Rule-engine condition for AUTOMATIC rules (Phase 8).
+  condition Json?
+  active    Boolean          @default(true)
+  createdAt DateTime         @default(now())
+  checks    ProgressCheck[]
+
+  @@index([userId])
+  @@map("progress_rules")
+}
+
+model ProgressCheck {
+  id       String       @id @default(cuid())
+  userId   String
+  user     User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ruleId   String
+  rule     ProgressRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  date     DateTime     @db.Date
+  followed Boolean
+
+  @@unique([ruleId, date])
+  @@index([userId, date])
+  @@map("progress_checks")
+}
+
+model DashboardTemplate {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  layout    Json
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@map("dashboard_templates")
+}
+
+/// Saved report configuration. `userId = null` marks a built-in preset.
+model ReportPreset {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key       String
+  name      String
+  config    Json
+  createdAt DateTime @default(now())
+
+  @@unique([userId, key])
+  @@map("report_presets")
+}
+
+// ─────────────────────────────────────────────────────────────── Import & broker sync
+
+model ImportJob {
+  id         String       @id @default(cuid())
+  userId     String
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId  String
+  account    Account      @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  source     String
+  fileName   String?
+  status     ImportStatus @default(PENDING)
+  stats      Json?
+  error      String?
+  createdAt  DateTime     @default(now())
+  finishedAt DateTime?
+  executions Execution[]
+
+  @@index([userId, createdAt])
+  @@map("import_jobs")
+}
+
+model BrokerConnection {
+  id             String           @id @default(cuid())
+  userId         String
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId      String
+  account        Account          @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  broker         String
+  status         ConnectionStatus @default(ACTIVE)
+  /// AES-GCM encrypted credentials/tokens (Phase 3). Never stored in plaintext.
+  credentialsEnc String?
+  lastSyncAt     DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@index([userId])
+  @@map("broker_connections")
+}
+
+// ─────────────────────────────────────────────────────────────── Prop firms
+
+model PropFirmAccount {
+  id          String           @id @default(cuid())
+  userId      String
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId   String           @unique
+  account     Account          @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  firm        String
+  rules       Json?
+  createdAt   DateTime         @default(now())
+  evaluations PropEvaluation[]
+  payouts     PropPayout[]
+
+  @@index([userId])
+  @@map("prop_firm_accounts")
+}
+
+model PropEvaluation {
+  id                String               @id @default(cuid())
+  propFirmAccountId String
+  propFirmAccount   PropFirmAccount      @relation(fields: [propFirmAccountId], references: [id], onDelete: Cascade)
+  stage             String
+  status            PropEvaluationStatus @default(IN_PROGRESS)
+  profitTarget      Decimal?             @db.Decimal(28, 10)
+  maxDailyLoss      Decimal?             @db.Decimal(28, 10)
+  maxDrawdown       Decimal?             @db.Decimal(28, 10)
+  startedAt         DateTime
+  endedAt           DateTime?
+
+  @@index([propFirmAccountId])
+  @@map("prop_evaluations")
+}
+
+model PropPayout {
+  id                String          @id @default(cuid())
+  propFirmAccountId String
+  propFirmAccount   PropFirmAccount @relation(fields: [propFirmAccountId], references: [id], onDelete: Cascade)
+  amount            Decimal         @db.Decimal(28, 10)
+  paidAt            DateTime
+
+  @@index([propFirmAccountId])
+  @@map("prop_payouts")
+}
+
+// ─────────────────────────────────────────────────────────────── Backtesting & replay
+
+model BacktestSession {
+  id             String          @id @default(cuid())
+  userId         String
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name           String
+  symbol         String
+  timeframe      String
+  startDate      DateTime
+  endDate        DateTime
+  initialBalance Decimal         @db.Decimal(28, 10)
+  status         BacktestStatus  @default(DRAFT)
+  createdAt      DateTime        @default(now())
+  trades         BacktestTrade[]
+
+  @@index([userId])
+  @@map("backtest_sessions")
+}
+
+model BacktestTrade {
+  id        String          @id @default(cuid())
+  sessionId String
+  session   BacktestSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  side      TradeSide
+  quantity  Decimal         @db.Decimal(28, 10)
+  entry     Decimal         @db.Decimal(28, 10)
+  exit      Decimal?        @db.Decimal(28, 10)
+  openedAt  DateTime
+  closedAt  DateTime?
+  netPnl    Decimal?        @db.Decimal(28, 10)
+
+  @@index([sessionId])
+  @@map("backtest_trades")
+}
+
+model ReplaySession {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tradeId   String?
+  trade     Trade?   @relation(fields: [tradeId], references: [id], onDelete: SetNull)
+  symbol    String
+  timeframe String
+  fromTime  DateTime
+  toTime    DateTime
+  state     Json?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("replay_sessions")
+}
+
+// ─────────────────────────────────────────────────────────────── AI assistant
+
+model AiConversation {
+  id        String      @id @default(cuid())
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  messages  AiMessage[]
+
+  @@index([userId, updatedAt])
+  @@map("ai_conversations")
+}
+
+model AiMessage {
+  id             String         @id @default(cuid())
+  conversationId String
+  conversation   AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           AiRole
+  content        Json
+  inputTokens    Int?
+  outputTokens   Int?
+  createdAt      DateTime       @default(now())
+
+  @@index([conversationId, createdAt])
+  @@map("ai_messages")
+}
+
+/// Append-only credit ledger; balance = Σ delta.
+model AiCreditLedger {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  delta     Int
+  reason    String
+  messageId String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@map("ai_credit_ledger")
+}
+
+// ─────────────────────────────────────────────────────────────── Spaces & learning
+
+model Space {
+  id        String         @id @default(cuid())
+  ownerId   String
+  owner     User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name      String
+  createdAt DateTime       @default(now())
+  members   SpaceMember[]
+  comments  SpaceComment[]
+
+  @@index([ownerId])
+  @@map("spaces")
+}
+
+model SpaceMember {
+  spaceId  String
+  space    Space     @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role     SpaceRole
+  joinedAt DateTime  @default(now())
+
+  @@id([spaceId, userId])
+  @@index([userId])
+  @@map("space_members")
+}
+
+model SpaceComment {
+  id         String   @id @default(cuid())
+  spaceId    String
+  space      Space    @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  authorId   String
+  author     User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  /// What the comment is attached to, e.g. "trade" / "journal".
+  targetType String
+  targetId   String
+  body       String
+  createdAt  DateTime @default(now())
+
+  @@index([spaceId, targetType, targetId])
+  @@map("space_comments")
+}
+
+model Course {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  description String?
+  published   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  lessons     Lesson[]
+
+  @@map("courses")
+}
+
+model Lesson {
+  id       String @id @default(cuid())
+  courseId String
+  course   Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  slug     String
+  title    String
+  content  Json?
+  position Int    @default(0)
+
+  @@unique([courseId, slug])
+  @@map("lessons")
+}
+
+// ─────────────────────────────────────────────────────────────── Audit
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String?
+  entityId   String?
+  metadata   Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@map("audit_logs")
 }

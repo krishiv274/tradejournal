@@ -4,6 +4,41 @@ All notable changes are recorded here, per phase (Keep a Changelog format).
 
 ## [Unreleased]
 
+## [0.2.0-phase01] — 2026-11-21 — Auth, accounts, data model
+
+### Added
+
+- Better Auth in the API: sign-up, login, logout, password reset by email (1-hour token,
+  revokes other sessions), password change, GitHub/Google OAuth when configured.
+- Same-origin `/api` proxy from Next.js to Fastify; first-party session cookies.
+- `/api/me` settings (name, timezone, currency, default P&L method, theme) and
+  `/api/accounts` CRUD with archive/unarchive for live, demo and prop accounts.
+- `/api/trades/summary`: per-currency net P&L excluding archived accounts.
+- Full Prisma domain schema (38 models) with a reversible init migration (`down.sql`) and
+  `migrate:verify` (up → down → up on a scratch DB).
+- Deterministic demo seed (`pnpm db:seed`): 4 accounts, ~175 trades with executions, tags,
+  strategies, journals and a prop evaluation.
+- `core`: `roundTripPnl` and `rMultiple`, with worked examples in METRICS.md.
+- Web: login, sign-up, forgot/reset password; protected shell with user menu; Settings
+  (Profile, Preferences, Accounts, Security); dashboard welcome with a live summary.
+- Purple and true-black OLED theme as the default, with page/stagger/pop motion, glow and
+  optimistic updates (TanStack Query); theme choice saved to the account.
+- Mailpit in docker-compose for local email.
+- Tests: auth flows, settings, accounts, user isolation, archive retention and seed
+  integration tests against Postgres; Playwright sign-up → accounts → settings → logout →
+  login journey (desktop + mobile).
+
+### Changed
+
+- Dark theme is the default (was system).
+- Playwright boots production builds of both the API and the web app.
+- CI: the integration job runs migrations, migration verify, integration tests and the
+  seed; the e2e job gets Postgres.
+
+### Removed
+
+- `NEXT_PUBLIC_API_URL`; the browser uses the same-origin proxy (`API_URL` is server-side).
+
 ## [0.1.0-phase00] — 2026-11-21 — Foundations
 
 ### Added
