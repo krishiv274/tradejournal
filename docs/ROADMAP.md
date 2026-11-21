@@ -36,10 +36,12 @@ Status key: [ ] not started · [~] in progress · [x] done (merged + tagged)
 - **Broker file layouts** come from representative exports, not real user files. Importers match
   headers by alias and need validating with real Zerodha/Upstox/Angel/Dhan/MT/NinjaTrader/
   Tradovate/IBKR/thinkorswim exports; Generic mapping is the fallback.
-- **Not yet supported:** Fyers, Groww, ICICI Direct, Webull and cTrader importers; MT5 HTML
+- **Not yet supported:** Fyers, ICICI Direct, Webull and cTrader importers; MT5 HTML
   reports (export XLSX instead); multi-sheet workbooks (first sheet only).
 - **API sync** exists for Zerodha and Upstox only. It is tested against recorded API shapes with a
   stubbed fetch, not live accounts (needs registered developer apps). Dhan, Angel SmartAPI and
   Fyers connectors are not built.
+- **Brokerage plans** are one generic discount-broker schedule; per-broker plans (e.g. Groww
+  charging on delivery) are not modelled, so estimated charges can differ from contract notes.
 - **MetaTrader:** MT5 pairs quoted outside the account currency need a multiplier override; swap
   credits are dropped.
