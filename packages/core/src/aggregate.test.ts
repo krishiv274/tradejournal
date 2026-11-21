@@ -35,7 +35,7 @@ const scaleInOut = () => [
   ex('SELL', '50', '11', 3, { fees: '0.5' }),
 ];
 
-describe('buildTrades › scale in / scale out', () => {
+describe('buildTrades: scale in / scale out', () => {
   it.each<CostingMethod>(['FIFO', 'LIFO', 'WAVG'])(
     'a closed trade has the same totals under %s (METRICS worked example)',
     (method) => {
@@ -83,7 +83,7 @@ describe('buildTrades › scale in / scale out', () => {
   });
 });
 
-describe('buildTrades › shorts and flips', () => {
+describe('buildTrades: shorts and flips', () => {
   it('flips a short into a long and splits the flip fee pro rata (METRICS worked example)', () => {
     const lot = { symbol: 'NIFTY', multiplier: '75' };
     const trades = buildTrades(
@@ -124,7 +124,7 @@ describe('buildTrades › shorts and flips', () => {
   });
 });
 
-describe('buildTrades › ordering and symbols', () => {
+describe('buildTrades: ordering and symbols', () => {
   it('handles interleaved symbols as independent positions', () => {
     const trades = buildTrades(
       [
@@ -174,7 +174,7 @@ describe('buildTrades › ordering and symbols', () => {
   });
 });
 
-describe('buildTrades › validation', () => {
+describe('buildTrades: validation', () => {
   it.each([
     [{ quantity: '0' }, /quantity/],
     [{ price: '-1' }, /price/],
