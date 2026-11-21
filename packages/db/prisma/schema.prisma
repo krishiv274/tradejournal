@@ -1,0 +1,12 @@
+// TradeJournal database schema.
+// Phase 0: generator + datasource only. The full domain model lands in Phase 1.
+// Money columns will use Decimal (Postgres numeric), never Float.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
