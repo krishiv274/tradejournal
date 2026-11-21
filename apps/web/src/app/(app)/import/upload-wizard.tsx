@@ -26,7 +26,13 @@ const MAPPING_FIELDS: {
   { key: 'symbol', label: 'Symbol', required: true },
   { key: 'side', label: 'Side (buy/sell)', hint: 'Leave empty if quantity is signed' },
   { key: 'quantity', label: 'Quantity', required: true },
-  { key: 'price', label: 'Price', required: true },
+  { key: 'price', label: 'Price (per unit)', hint: 'Or map the order total below' },
+  {
+    key: 'value',
+    label: 'Total value (qty × price)',
+    hint: 'Groww-style files: price = value ÷ qty',
+  },
+  { key: 'status', label: 'Order status', hint: 'Cancelled/rejected rows are skipped' },
   { key: 'fees', label: 'Fees / commission' },
   { key: 'id', label: 'Fill / trade id', hint: 'Prevents duplicates on re-import' },
   { key: 'multiplier', label: 'Multiplier / lot size' },
@@ -34,14 +40,29 @@ const MAPPING_FIELDS: {
 ];
 
 const isMappingComplete = (m: Partial<ColumnMappingInput>): m is ColumnMappingInput =>
-  Boolean(m.date && m.symbol && m.quantity && m.price);
+  Boolean(m.date && m.symbol && m.quantity && (m.price || m.value));
+
+/** Headers that hold an order total, not a per-unit price (the Groww "Value" trap). */
+const TOTAL_LIKE = /^(value|tradevalue|ordervalue|amount|total|netamount|turnover)$/;
+const looksLikeTotal = (header?: string) =>
+  Boolean(
+    header &&
+    TOTAL_LIKE.test(
+      header
+        .toLowerCase()
+        .replace(/\(.*?\)/g, '')
+        .replace(/[^a-z0-9]/g, ''),
+    ),
+  );
+
+type Product = 'AUTO' | 'INTRADAY' | 'DELIVERY';
 
 export function UploadWizard({ accounts }: { accounts: AccountDto[] }) {
   const [accountId, setAccountId] = useState(firstAccountId(accounts));
   const [importer, setImporter] = useState('auto');
   const [file, setFile] = useState<File | null>(null);
   const [mapping, setMapping] = useState<Partial<ColumnMappingInput>>({});
-  const [delivery, setDelivery] = useState(false);
+  const [product, setProduct] = useState<Product>('AUTO');
   const [jobId, setJobId] = useState<string | null>(null);
   const { data: importers } = useImporters();
   const preview = usePreview();
@@ -57,7 +78,7 @@ export function UploadWizard({ accounts }: { accounts: AccountDto[] }) {
       accountId,
       importer: effective,
       mapping: effective === 'generic' && isMappingComplete(mapping) ? mapping : undefined,
-      options: indian && delivery ? { equityProduct: 'DELIVERY' } : undefined,
+      options: indian && product !== 'AUTO' ? { equityProduct: product } : undefined,
       ...overrides,
     };
   };
@@ -77,7 +98,7 @@ export function UploadWizard({ accounts }: { accounts: AccountDto[] }) {
       },
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-run on these inputs only
-  }, [file, accountId, importer, delivery]);
+  }, [file, accountId, importer, product]);
 
   const p = preview.data;
   const needsMapping = p?.importer === 'generic';
@@ -137,20 +158,22 @@ export function UploadWizard({ accounts }: { accounts: AccountDto[] }) {
           )}
         </Field>
         {indian && (
-          <label className="flex cursor-pointer items-start gap-3 text-sm">
-            <input
-              type="checkbox"
-              checked={delivery}
-              onChange={(e) => setDelivery(e.target.checked)}
-              className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
-            />
-            <span>
-              Equity trades are delivery (CNC)
-              <span className="block text-xs text-muted">
-                Tradebooks don’t say; this decides the estimated STT and stamp duty.
-              </span>
-            </span>
-          </label>
+          <Field
+            label="Equity product (for charges)"
+            hint="Tradebooks don’t say. Auto: bought and sold back the same day = intraday, held overnight = delivery."
+          >
+            {(fp) => (
+              <Select
+                {...fp}
+                value={product}
+                onChange={(e) => setProduct(e.target.value as Product)}
+              >
+                <option value="AUTO">Auto-detect (recommended)</option>
+                <option value="INTRADAY">All intraday (MIS)</option>
+                <option value="DELIVERY">All delivery (CNC)</option>
+              </Select>
+            )}
+          </Field>
         )}
         <Dropzone file={file} onFile={setFile} />
       </Card>
@@ -306,6 +329,27 @@ function MappingForm({
           </Field>
         ))}
       </div>
+      {looksLikeTotal(mapping.price) && (
+        <p
+          role="alert"
+          data-testid="total-as-price"
+          className="animate-pop mt-4 flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
+          <span>
+            “{mapping.price}” looks like an order <strong>total</strong>, not a per-unit price.
+            Using it as the price multiplies P&amp;L by the quantity. Map it as{' '}
+            <button
+              type="button"
+              className="font-medium text-accent underline-offset-2 hover:underline"
+              onClick={() => onChange({ ...mapping, value: mapping.price, price: undefined })}
+            >
+              Total value
+            </button>{' '}
+            instead.
+          </span>
+        </p>
+      )}
       <div className="mt-5 flex justify-end">
         <Button
           variant="outline"

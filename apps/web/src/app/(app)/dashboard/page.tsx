@@ -38,6 +38,7 @@ export default function DashboardPage() {
             label={`Net P&L · ${c.currency}`}
             value={formatMoney(c.netPnl, c.currency, { signed: true })}
             tone={c.netPnl.startsWith('-') ? 'loss' : c.netPnl === '0' ? undefined : 'profit'}
+            detail={`Gross ${formatMoney(c.grossPnl, c.currency, { signed: true })} · charges ${formatMoney(c.fees, c.currency)}`}
           />
         ))}
       </div>
@@ -80,11 +81,14 @@ function StatCard({
   value,
   loading,
   tone,
+  detail,
 }: {
   label: string;
   value: string | number | undefined;
   loading?: boolean;
   tone?: 'profit' | 'loss' | undefined;
+  /** Secondary line, e.g. gross P&L and charges behind a net figure. */
+  detail?: string;
 }) {
   return (
     <Card className="group relative overflow-hidden hover:border-accent/40 hover:shadow-[0_0_40px_-12px_var(--glow)]">
@@ -100,6 +104,11 @@ function StatCard({
           )}
         >
           {value ?? '—'}
+        </p>
+      )}
+      {detail && !loading && (
+        <p className="tabular mt-1 text-xs text-muted" data-testid="stat-detail">
+          {detail}
         </p>
       )}
     </Card>
