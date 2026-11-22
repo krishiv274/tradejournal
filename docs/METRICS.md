@@ -304,3 +304,41 @@ Delivery (₹1,00,000 → ₹1,01,000) totals **₹223.28**, one NIFTY futures l
 `percentCommission = clamp(notional × rate, min, max)`. Example: $0.005/share with a $1
 minimum is $1 for 100 shares and $5 for 1,000.
 [`generic commissions › per unit with minimum and maximum (METRICS worked example)`]
+
+## Dashboard
+
+`packages/core/src/dashboard/`. The dashboard adds no new formulas. It filters trades, converts
+them to a display unit, and runs the functions above.
+
+- **Filters** (`filterTrades`): the date range is inclusive and compares each trade's **local
+  close date** in the reporting time zone, the same day the calendar uses. Every list filter
+  (accounts, symbols (case-insensitive), strategies (`none` = no strategy), tags, results) is
+  "any of", and an empty list matches everything. Tags match when the trade has at least one.
+- **Display units** (`inUnit`): each trade's net P&L is replaced by its value in the unit, and
+  the series, buckets and `summarize` then run unchanged. R uses the stored R-multiple, else
+  net ÷ initial risk. % is net ÷ the account's initial balance × 100, summed across trades.
+  Ticks use a tick-size table (INR ₹0.05, US equities/options 0.01, common CME roots), and pips
+  apply to FOREX only. A trade with no value in the unit is left out and counted
+  (`excludedFromUnit`).
+- **KPIs** (`kpiValues`): results (net P&L, expectancy, avg/largest win and loss, max
+  drawdown) follow the unit. Ratios and counts (win %, profit factor, avg win/loss, day win %,
+  streaks, Edge Score) always come from the currency summary, so the units toggle never
+  changes which trades count as winners.
+- **Equity curve**: in currency it starts at the in-scope accounts' Σ initial balance. In other
+  units it starts at 0. Drawdown is measured on that curve.
+- **P&L histogram width** (`niceBinWidth`): span ÷ 12 rounded up to 1, 2, 2.5 or 5 × 10ᵏ.
+- **Calendar** (`calendarDays`, `monthGrid`): days carry Σ result, trades, win % (break-evens
+  excluded) and Σ R. A month is laid out as full weeks (Monday start by default). Cells from
+  the neighbouring months carry no stats, so weekly totals never mix months.
+
+**Worked example (the 8 trades above; t1–t4 on account A, t5–t8 on B).** Account B alone nets
+0 + 60 + 150 − 30 = **180**. With all trades the KPIs equal the summary: net **280**, win %
+**57.14%**, PF **2.2174**, day win % **75%**, Edge Score **70.4**. In R only t1–t4 have a
+value (4 left out): net **1R**, equity 1, 3, 2.5, 1, and win % stays 57.14%. The span
+−150…200 = 350 ÷ 12 = 29.2 → **₹50 bins**. November 2026 with a Monday start has 6 weeks;
+week 2 (Nov 2–8) nets **280** over 4 trading days. ES long 5000 → 5010 = 10 points = **40
+ticks**. With a ₹1,000 starting balance the max drawdown is 200 from the 1,300 peak =
+**15.38%**.
+[`dashboard filters (METRICS worked example) › *`, `dashboard units (METRICS worked example) › *`,
+`dashboard KPIs (METRICS worked example) › *`, `P&L calendar (METRICS worked example) › *`,
+`buildDashboard (METRICS worked example) › *`]

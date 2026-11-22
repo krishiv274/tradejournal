@@ -12,3 +12,4 @@ export * from './excursion.js';
 export * from './units.js';
 export * from './charges.js';
 export * from './import/index.js';
+export * from './dashboard/index.js';
