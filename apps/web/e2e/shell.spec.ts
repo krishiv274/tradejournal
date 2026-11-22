@@ -11,7 +11,7 @@ test.describe('app shell (signed in)', () => {
     await expect(page).toHaveURL(/\/dashboard$/);
     await expect(page.getByRole('heading', { level: 1 })).toContainText('E2E');
     await expect(page.getByTestId('topbar')).toBeVisible();
-    await expect(page.getByTestId('coming-soon')).toContainText('Phase 4');
+    await expect(page.getByTestId('widget-grid')).toBeVisible();
     await expect(page).toHaveTitle(/Dashboard · TradeJournal/);
   });
 
