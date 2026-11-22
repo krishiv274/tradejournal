@@ -6,7 +6,7 @@ Status key: [ ] not started · [~] in progress · [x] done (merged + tagged)
 - [x] Phase 1 — Auth, accounts, data model
 - [x] Phase 2 — Trade engine & metrics core
 - [x] Phase 3 — Trade import & broker sync
-- [ ] Phase 4 — Dashboard
+- [x] Phase 4 — Dashboard
 - [ ] Phase 5 — Trade log & trade detail
 - [ ] Phase 6 — Daily journal
 - [ ] Phase 7 — Reports & analytics
@@ -45,3 +45,8 @@ Status key: [ ] not started · [~] in progress · [x] done (merged + tagged)
   charging on delivery) are not modelled, so estimated charges can differ from contract notes.
 - **MetaTrader:** MT5 pairs quoted outside the account currency need a multiplier override; swap
   credits are dropped.
+- **Dashboard** loads every in-scope trade per request; fine at journal scale, paging and
+  caching come with the Phase 15 performance pass. The **Progress Tracker** widget shows
+  adherence from existing checks; creating rules and checking them off arrives in Phase 8.
+  **Ticks** use a static tick-size table (INR 0.05, US equities 0.01, common CME roots); other
+  contracts show no tick value. Recent trades are not links yet (trade detail is Phase 5).

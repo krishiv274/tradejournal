@@ -62,7 +62,7 @@ test.describe('import', () => {
     await expect(page.getByTestId('stat-Skipped')).toHaveText('1');
 
     await page.goto('/dashboard');
-    await expect(page.getByTestId('stat-detail').first()).toContainText('Gross +₹6,388.58');
+    await expect(page.getByTestId('kpi-netPnl-detail')).toContainText('Gross +₹6,388.58');
   });
 
   test('warns when an order total is mapped as the price', async ({ page }) => {

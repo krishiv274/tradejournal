@@ -42,6 +42,21 @@ Broker API sync (Zerodha Kite Connect, Upstox) needs developer-app credentials i
 registered with the broker; then use **Connect** on an INR account in Settings → Accounts.
 Scheduled sync runs every 15 minutes when Redis is available.
 
+## Dashboard
+
+The dashboard shows up to five KPI cards (pick any KPI under **Customize → Choose KPIs**) and a
+grid of widgets: P&L calendars, equity curve, cumulative and daily P&L, drawdown, distributions,
+win vs loss, Edge Score, progress tracker and recent trades. In **Customize** you can drag
+widgets by their grip (or use the arrow buttons), change their width and height, and add or
+remove them. **Save layout** stores the layout in the current template. The template menu
+creates, duplicates, renames, deletes and sets the default template.
+
+Filters (dates, accounts, symbols, side, strategies, tags, result) and the units toggle (money,
+%, R, points, ticks, pips) are kept in the URL, so a view can be bookmarked. The eye button
+turns on **privacy mode**: money amounts are masked, while percentages and ratios stay visible.
+Amounts are never added up across currencies. When the accounts in view hold several
+currencies, pick one with the currency switcher.
+
 ## Quality checks
 
 ```bash
@@ -50,7 +65,7 @@ pnpm typecheck       # tsc --strict across all packages
 pnpm test            # Vitest unit tests
 pnpm test:int        # API integration tests against Postgres (needs docker compose)
 pnpm test:coverage   # same, with coverage thresholds (core ≥ 95%)
-pnpm test:e2e        # Playwright (first time: pnpm --filter @tradejournal/web exec playwright install chromium)
+pnpm test:e2e        # Playwright, 4 workers locally (first time: pnpm --filter @tradejournal/web exec playwright install chromium)
 pnpm format:check    # Prettier
 pnpm --filter @tradejournal/db migrate:verify   # migrations up -> down -> up on a scratch DB
 ```

@@ -11,6 +11,9 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
+  // Every test signs up a fresh user; password hashing on one API process saturates
+  // beyond ~4 parallel workers on a dev machine and pages time out.
+  workers: process.env.CI ? undefined : 4,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: WEB_URL,
