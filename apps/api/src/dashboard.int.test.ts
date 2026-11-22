@@ -32,7 +32,7 @@ async function createAccount(user: TestUser, body: object) {
 }
 
 /** The METRICS worked-example book: closes 2026-11-0{day} {hour}:00 UTC, 30 min holds. */
-const BOOK = [
+const BOOK: readonly Row[] = [
   { net: '100', day: 2, hour: 10, r: '1', mae: '-20', mfe: '150' },
   { net: '200', day: 2, hour: 11, r: '2', mae: '-10', mfe: '250' },
   { net: '-50', day: 3, hour: 10, r: '-0.5' },
@@ -41,9 +41,16 @@ const BOOK = [
   { net: '60', day: 4, hour: 11 },
   { net: '150', day: 5, hour: 10 },
   { net: '-30', day: 5, hour: 11 },
-] as const;
+];
 
-type Row = (typeof BOOK)[number];
+interface Row {
+  net: string;
+  day: number;
+  hour: number;
+  r?: string;
+  mae?: string;
+  mfe?: string;
+}
 
 async function insertTrade(
   user: TestUser,
@@ -66,9 +73,9 @@ async function insertTrade(
       fees: '2',
       grossPnl: money(row.net).plus(2).toString(),
       netPnl: row.net,
-      rMultiple: 'r' in row ? row.r : null,
-      mae: 'mae' in row ? row.mae : null,
-      mfe: 'mfe' in row ? row.mfe : null,
+      rMultiple: row.r ?? null,
+      mae: row.mae ?? null,
+      mfe: row.mfe ?? null,
       strategyId: extra.strategyId ?? null,
       ...(extra.tagId ? { tags: { create: [{ tagId: extra.tagId }] } } : {}),
     },
@@ -123,9 +130,9 @@ describe('GET /api/dashboard', () => {
       quantity: money('10'),
       closedAt: new Date(Date.UTC(2026, 10, r.day, r.hour)),
       openedAt: new Date(Date.UTC(2026, 10, r.day, r.hour) - 30 * 60_000),
-      rMultiple: 'r' in r ? money(r.r) : null,
-      mae: 'mae' in r ? money(r.mae) : null,
-      mfe: 'mfe' in r ? money(r.mfe) : null,
+      rMultiple: r.r ? money(r.r) : null,
+      mae: r.mae ? money(r.mae) : null,
+      mfe: r.mfe ? money(r.mfe) : null,
     }));
     const expected = buildDashboard(core, { filters: {}, timeZone: 'UTC', unit: 'currency' });
     const summary = summarize(core, { timeZone: 'UTC' });
