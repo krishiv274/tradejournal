@@ -37,7 +37,7 @@ test.describe('dashboard', () => {
     await seedTrades(page);
   });
 
-  test('filters change the KPIs and privacy mode masks money', async ({ page }) => {
+  test('filters change the KPIs and persist in the URL', async ({ page }) => {
     await page.goto('/dashboard');
     const net = page.getByTestId('kpi-netPnl');
     await expect(net).toHaveText('+$250.00');
@@ -63,8 +63,12 @@ test.describe('dashboard', () => {
     // Filters survive a reload (they live in the URL).
     await page.reload();
     await expect(net).toHaveText('+$300.00');
+  });
 
-    // Privacy: money is masked everywhere, ratios stay; it persists across reloads.
+  test('privacy mode masks money, keeps ratios and persists', async ({ page }) => {
+    await page.goto('/dashboard?results=win');
+    const net = page.getByTestId('kpi-netPnl');
+    await expect(net).toHaveText('+$300.00');
     await page.getByTestId('privacy-toggle').click();
     await expect(net).toHaveText('•••••');
     await expect(page.getByTestId('kpi-netPnl-detail')).not.toContainText('$');
