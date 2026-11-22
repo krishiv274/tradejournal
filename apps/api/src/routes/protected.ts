@@ -3,6 +3,7 @@ import type { AppServices } from '../app.js';
 import { HttpError, toWebHeaders } from '../http.js';
 import { accountRoutes } from './accounts.js';
 import { connectionRoutes } from './connections.js';
+import { dashboardRoutes } from './dashboard.js';
 import { executionRoutes } from './executions.js';
 import { importRoutes } from './imports.js';
 import { meRoutes } from './me.js';
@@ -40,6 +41,7 @@ export async function protectedRoutes(app: FastifyInstance, deps: ProtectedDeps)
   await app.register(meRoutes, { prisma: deps.prisma });
   await app.register(accountRoutes, { prisma: deps.prisma });
   await app.register(tradeRoutes, { prisma: deps.prisma });
+  await app.register(dashboardRoutes, { prisma: deps.prisma });
   await app.register(executionRoutes, { prisma: deps.prisma });
   await app.register(importRoutes, {
     prisma: deps.prisma,
