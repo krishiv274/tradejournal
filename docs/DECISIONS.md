@@ -252,3 +252,46 @@ read the first row as the header, but Groww puts five title rows above the table
   usually gross.
   **Caveat.** When Value ÷ Quantity doesn't terminate, the 10 dp price can leave sub-paisa
   residue in P&L (invisible after display rounding).
+
+## ADR-026 — Chart geometry is the only place decimals become numbers (Phase 4)
+
+**Context.** Recharts positions marks with JavaScript numbers. Money must never be computed
+with floats (ADR-007).
+**Decision.** The API sends every amount as a decimal string. The web app converts a string to
+a number (`toChartNumber`) only to place bars, points and the calendar's colour intensity.
+Labels, tooltips, KPI cards and calendar cells format the original strings (Intl formats
+numeric strings exactly), and weekly/monthly calendar totals are computed by core's
+`monthGrid` on Decimals. A float rounding error can move a pixel but can never change a figure
+the user reads.
+
+## ADR-027 — Dashboard data: one response, one currency, units as re-expressed trades (Phase 4)
+
+**Context.** Widgets must equal `packages/core` outputs. Users can have INR and USD accounts,
+and the spec asks for money/%/R/ticks/pips/points units.
+**Decision.**
+
+- `GET /api/dashboard` loads the closed trades in scope and returns everything from
+  `buildDashboard` (core) in one payload. The web app recomputes nothing.
+- **Currency:** amounts are never summed across currencies. The response uses the requested
+  currency, else the user's currency, else the currency with most trades. It lists the others
+  with their trade count, and the UI offers a switcher.
+- **Units:** each trade's net P&L is replaced by its value in the unit and core runs unchanged.
+  Trades with no value in a unit (no R, unknown tick size) are left out and counted. Win %,
+  profit factor and other count/ratio KPIs always come from currency, so the units toggle never
+  reclassifies winners.
+- **Dates and calendar** use the user's time zone (the reporting zone). Trades are bucketed by
+  local close date, as in `dailyPnl`.
+- **Layouts** live in `DashboardTemplate.layout` (JSON validated by the shared zod schema: at
+  most five unique KPIs, known widget types, widths 4/6/8/12 of a 12-column grid, heights 1–2).
+  Template writes take a per-user Postgres advisory lock, so concurrent first loads create one
+  default and exactly one template is the default.
+- **Privacy mode** is a per-browser preference (localStorage), like the sidebar state. It hides
+  what is on screen and is not access control.
+- **Filters in the URL** so views reload and can be bookmarked.
+
+## ADR-028 — Four Playwright workers locally (Phase 4)
+
+**Context.** With 8 workers (half of 16 cores) the e2e suite timed out at random. Every test
+signs up a new user, and password hashing on the single API process stalled page loads.
+**Decision.** `workers: 4` outside CI (CI keeps Playwright's default for its smaller runners).
+The full suite passes repeatedly at 4.

@@ -84,11 +84,17 @@ the shared schema.
 
 ## Acceptance criteria
 
-- [ ] Widget values equal `packages/core` outputs on fixtures (API integration test on the
+- [x] Widget values equal `packages/core` outputs on fixtures (API integration test on the
       METRICS worked-example trades, plus core unit tests)
-- [ ] Layout persistence: templates saved, reloaded, default switching (integration + e2e)
-- [ ] e2e: filters change KPI values; privacy mode masks money; layout edit persists
-- [ ] User isolation on dashboard and template routes
-- [ ] Lint, typecheck, unit, integration and e2e green locally
+- [x] Layout persistence: templates saved, reloaded, default switching (integration + e2e)
+- [x] e2e: filters change KPI values; privacy mode masks money; layout edit persists
+- [x] User isolation on dashboard and template routes
+- [x] Lint, typecheck, unit, integration and e2e green locally
 
 ## Outcome
+
+Built as planned. Core `buildDashboard` feeds one API response; the web app formats and
+charts it. API parity test: every KPI, the equity and drawdown series, daily and calendar
+buckets equal core's output on the METRICS 8-trade book. Deviations: recharts pinned to 3.10.1
+(3.11.0 was under two weeks old); the e2e suite needed a 4-worker local cap (ADR-028). CI
+results are not available yet (pushing is up to you).

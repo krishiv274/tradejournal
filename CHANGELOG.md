@@ -4,6 +4,34 @@ All notable changes are recorded here, per phase (Keep a Changelog format).
 
 ## [Unreleased]
 
+## [0.5.0-phase04] — 2026-11-22 — Dashboard
+
+### Added
+
+- Core `dashboard/`: trade filters (local-date range, accounts, symbols, side, strategies incl.
+  "none", tags, result), display-unit conversion with a tick-size table, the KPI catalog
+  (26 KPIs), calendar day buckets and month grids with weekly totals, histogram bin widths, and
+  `buildDashboard`, which assembles every widget's data from existing core functions.
+- Shared contracts: dashboard query string, response, filter options, layout (≤ 5 KPIs, widget
+  types and sizes) and templates.
+- API: `GET /api/dashboard` (one payload per filter set, never mixing currencies),
+  `GET /api/dashboard/options`, and template CRUD with one default per user (advisory lock).
+- Web dashboard: KPI row, drag-and-drop widget grid with resize/move/remove/add, standard and
+  advanced P&L calendar, equity curve, cumulative P&L, daily P&L, drawdown, distributions
+  (P&L, R, day, hour, hold time), win vs loss, Edge Score radar, progress-tracker heatmap and
+  recent trades. Global filters in the URL, units toggle, currency switcher, privacy mode and
+  saved layout templates.
+- Tests: core worked examples (cited in METRICS.md › Dashboard), API parity with core on the
+  METRICS book, filters, currencies, templates and isolation; web formatter tests; Playwright
+  for filters, privacy mode, units and layout persistence.
+
+### Changed
+
+- The dashboard replaces the Phase 1 summary cards. Gross P&L and charges now sit under the
+  Net P&L KPI.
+- `@tradejournal/core` exposes `./dashboard` and `./money` entries for the browser.
+- Playwright runs 4 workers locally (ADR-028).
+
 ## [0.4.1] — 2026-11-22 — Import fixes (Groww, dashboard P&L)
 
 ### Added
